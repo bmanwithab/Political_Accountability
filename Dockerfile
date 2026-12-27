@@ -8,7 +8,7 @@ RUN sed -i 's|<html lang="en">|<html lang="en" data-share="/s/">|' /site/index.h
 
 # Link previews, one page and picture for each official.
 FROM python:3.13-slim AS cards
-RUN pip install --no-cache-dir --disable-pip-version-check pillow==12.0.0
+RUN pip install --no-cache-dir --disable-pip-version-check pillow==13.0.0
 WORKDIR /src
 COPY index.html app.js part*.js ./
 COPY deploy/cards.py deploy/fonts /cards/

@@ -345,6 +345,7 @@ with sync_playwright() as w:
         assert ev("items.length") == 0
 
         # Ballot guide: ZIP search, side by side, one set of rows for everyone, no guessed identities.
+        go("#elections?q=151")
         p.get_by_role("link", name="Candidates side by side").first.click()
         p.wait_for_selector(".faceoff")
         assert "District 151" in text("main h2") and "went to a runoff" in text("main")
