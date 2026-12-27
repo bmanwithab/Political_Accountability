@@ -1490,3 +1490,67 @@ footer .muted a {
     display: none;
   }
 }
+
+/* Email alerts */
+.alertband {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--wash);
+  border-radius: 12px;
+  padding: 20px 24px;
+}
+.alertband p {
+  margin: 0;
+}
+.alertform {
+  display: grid;
+  gap: 18px;
+  max-width: 560px;
+  margin: 16px 0 32px;
+}
+.alertform > button {
+  justify-self: start;
+}
+.alertform fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.alertform legend {
+  font-weight: 700;
+  padding: 0 0 6px;
+}
+.alertform output:empty {
+  display: none;
+}
+.zipadd {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+}
+.zipadd .field {
+  flex: 1;
+}
+.seats label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.seats input {
+  flex: none;
+  min-height: 0;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--pine);
+}
+.seats small {
+  display: block;
+}

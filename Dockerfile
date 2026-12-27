@@ -1,10 +1,11 @@
 FROM nginx:stable-alpine AS package
 WORKDIR /src
-COPY deploy/package.sh index.html app.js dashboard.js scorecard.js unity.js communities.js records.js live.js style.css part*.js ./
+COPY deploy/package.sh index.html app.js dashboard.js scorecard.js alerts.js unity.js communities.js records.js live.js style.css part*.js ./
 RUN sh package.sh /site
 
 FROM nginx:stable-alpine
 COPY deploy/site.conf /etc/nginx/conf.d/default.conf
+COPY --chmod=755 deploy/alerts.sh /docker-entrypoint.d/60-alerts.sh
 COPY deploy/gzip.conf /etc/nginx/conf.d/gzip.conf
 COPY --from=package /site/ /usr/share/nginx/html/
 # Daily record updates. Set UPDATES=off to run the site from its snapshot alone.

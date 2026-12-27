@@ -339,7 +339,7 @@ function dashboard(p) {
   add("background", "Background and contact", background(p, prior, later, vs));
 
   return `<section class="banner"><div class="wrap"><div class="crumb">${pageLink("people", "All officials", {}, "")}</div><div class="identity">${photo(p, true)}<div><h1>${esc(p.n)}</h1><p class="office">${esc(seat(p))}</p><p>${esc(p.p || "Party not listed")}${status(p) ? ` · ${esc(status(p))}` : ""}</p></div></div>
- <div class="tools">${btn(saved ? "Saved" : "Save", `toggle('${id}','star')`, saved ? "active" : "", `aria-pressed="${saved}"`)}${vs.length && officeOrder.indexOf(p.b) < 4 ? pageLink("compare", "Compare", { id }, "button") : ""}${btn("Share", "share(this)")}${p.u ? link(p.u, "Official website") : ""}</div></div></section>
+ <div class="tools">${btn(saved ? "Saved" : "Save", `toggle('${id}','star')`, saved ? "active" : "", `aria-pressed="${saved}"`)}${vs.length && officeOrder.indexOf(p.b) < 4 ? pageLink("compare", "Compare", { id }, "button") : ""}${alertsLink(p)}${btn("Share", "share(this)")}${p.u ? link(p.u, "Official website") : ""}</div></div></section>
  ${later ? `<div class="wrap">${note(`Now ${esc(seat(later))}. ${pageLink("official", "Open the current dashboard", { id: later.id })}`)}</div>` : ""}
  ${p.next ? `<div class="wrap">${note(`${esc(P[p.next].n)} now holds this office. ${pageLink("official", "Open the current dashboard", { id: p.next })}`)}</div>` : ""}
  ${p.s === "Suspended" ? `<div class="wrap">${note("Our source lists this official as suspended from office. Check the official website for their current status.")}</div>` : ""}

@@ -3,3 +3,4 @@ raw
 tools
 *.md
 .env*
+alerts
