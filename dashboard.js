@@ -340,6 +340,8 @@ function dashboard(p) {
       "2026 election for this seat",
       `<p class="lead">Who won the seat for the next term. The person shown on this page holds it as of December 2026.</p><div class="contests">${races.slice().reverse().map(contest).join("")}</div>${cite("Georgia Secretary of State via VoteGA")}`,
     );
+  const found = findingsSection(p);
+  if (found) add("findings", "Promises and findings", found);
   add("background", "Background and contact", background(p, prior, later, vs));
 
   return `<section class="banner"><div class="wrap"><div class="crumb">${pageLink("people", "All officials", {}, "")}</div><div class="identity">${photo(p, true)}<div><h1>${esc(p.n)}</h1><p class="office">${esc(seat(p))}</p><p>${esc(p.p || "Party not listed")}${status(p) ? ` · ${esc(status(p))}` : ""}</p></div></div>

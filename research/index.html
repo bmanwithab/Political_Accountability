@@ -14,12 +14,21 @@
       main { max-width: 1120px; margin: auto; padding: 24px 20px 60px; display: grid; gap: 36px; grid-template-columns: 300px minmax(0, 1fr); }
       h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; overflow-wrap: anywhere; }
       h2 { font-size: 1.1rem; margin: 28px 0 8px; }
-      form { grid-column: 1 / -1; max-width: 760px; }
-      label { display: block; font-weight: 700; margin-bottom: 6px; }
-      textarea { width: 100%; font: inherit; padding: 10px; border: 1px solid #7b8982; border-radius: 6px; resize: vertical; }
+      #ask { grid-column: 1 / -1; max-width: 760px; }
+      label { display: block; font-weight: 700; margin: 12px 0 4px; }
+      input, select, textarea { width: 100%; font: inherit; color: inherit; background: #fff; padding: 9px 10px; border: 1px solid #7b8982; border-radius: 6px; }
+      textarea { resize: vertical; }
+      input[type="checkbox"] { width: auto; margin-right: 8px; }
+      article label { font-size: 0.92rem; }
+      .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+      .actions button { padding: 8px 14px; border: 1px solid var(--pine); border-radius: 6px; background: #fff; color: var(--pine); font-weight: 700; }
+      .actions button.primary { background: var(--pine); color: #fff; }
+      .link { border: 0; background: none; padding: 0; color: var(--pine); text-decoration: underline; }
+      fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 14px 0 0; padding: 4px 14px 14px; }
       button { font: inherit; cursor: pointer; }
-      form button { margin-top: 10px; padding: 9px 18px; border: 0; border-radius: 6px; background: var(--pine); color: #fff; font-weight: 700; }
-      form button:disabled { opacity: 0.6; }
+      form button:not(.link) { margin-top: 10px; padding: 9px 18px; border: 0; border-radius: 6px; background: var(--pine); color: #fff; font-weight: 700; }
+      button:disabled { opacity: 0.6; }
       :focus-visible { outline: 3px solid #b97900; outline-offset: 2px; }
       a { color: var(--pine); overflow-wrap: anywhere; }
       .muted { color: var(--muted); font-size: 0.92rem; }
@@ -30,26 +39,29 @@
       article { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 12px 0; overflow-wrap: anywhere; }
       article p { margin: 0 0 8px; }
       blockquote { margin: 0 0 10px; padding: 8px 12px; background: var(--paper); }
-      @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); gap: 24px; } #run { order: 1; } nav { order: 2; } }
+      @media (max-width: 800px) { .pair { grid-template-columns: 1fr; } main { grid-template-columns: minmax(0, 1fr); gap: 24px; } #run { order: 1; } nav { order: 2; } }
     </style>
   </head>
   <body>
     <header>Georgia Record research</header>
     <main>
       <form id="ask">
+        <label for="who">Official</label>
+        <input id="who" list="people" autocomplete="off" placeholder="Type a name, then pick from the list" />
+        <datalist id="people"></datalist>
         <label for="question">What should be researched?</label>
         <textarea id="question" rows="3" minlength="10" maxlength="1000" required aria-describedby="hint"></textarea>
-        <div class="muted" id="hint">Name the official and their office or district, so that people with the same name aren’t mixed up.</div>
+        <div class="muted" id="hint"><button type="button" id="promises" class="link">Use the campaign promises question</button></div>
         <button>Start research</button>
         <span id="problem" role="alert"></span>
       </form>
       <nav aria-label="Past research"><h2 style="margin-top: 0">Research</h2><ul id="runs"></ul></nav>
-      <section id="run" aria-live="polite"></section>
+      <section id="run"></section>
     </main>
     <script>
       const $ = (id) => document.getElementById(id);
       const STATUS = { waiting: "Waiting", running: "Researching", done: "Finished", failed: "Stopped" };
-      let selected = Number(location.hash.slice(1)) || 0;
+      let selected = location.hash === "#approved" ? "approved" : Number(location.hash.slice(1)) || 0;
       let shown = "";
       let timer;
 
@@ -67,45 +79,164 @@
         return body;
       }
       const when = (iso) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+      const send = (path, body) =>
+        api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-      function finding(f) {
-        const link = el("a", f.title, { href: f.url, target: "_blank", rel: "noopener noreferrer" });
-        const facts = [new URL(f.url).hostname, f.government && "government site", f.published && `dated ${f.published}`, `read ${f.retrieved}`];
-        return el("article", "", {}, el("p", "", {}, el("strong", f.claim)), el("blockquote", `“${f.quote}”`), link,
-          el("div", facts.filter(Boolean).join(" · "), { className: "muted" }));
+      const officials = new Map(); // id to label
+      const labels = new Map(); // label to id
+      let approvedPromises = [];
+      const DECISIONS = { new: "Not reviewed", approved: "Approved for the public site", dismissed: "Dismissed" };
+      const OUTCOMES = [["", "Not rated"], ["kept", "Kept"], ["partly", "Partly kept"], ["broken", "Broken"], ["open", "Still open"]];
+
+      let fieldCount = 0;
+      function field(label, input) {
+        input.id = `f${++fieldCount}`;
+        return el("div", "", {}, el("label", label, { htmlFor: input.id }), input);
       }
+      const choice = (options, value) => {
+        const select = el("select", "", {}, ...options.map(([v, t]) => el("option", t, { value: v })));
+        select.value = value;
+        return select;
+      };
+
+      // One finding with its review form.
+      function finding(f) {
+        const card = el("article");
+        const link = el("a", f.title, { href: f.url, target: "_blank", rel: "noopener noreferrer" });
+        const facts = [new URL(f.url).hostname, f.government && "government site", `read ${f.retrieved}`];
+        const claim = el("textarea", "", { rows: 2, maxLength: 500, value: f.claim });
+        const who = el("input", "", { value: officials.get(f.official) || "", placeholder: "Pick from the list", autocomplete: "off" });
+        who.setAttribute("list", "people");
+        const kind = choice([["fact", "Fact"], ["promise", "Campaign promise"]], f.kind);
+        const date = el("input", "", { type: "date", value: f.date });
+        const promise = el("select");
+        const outcome = choice(OUTCOMES, f.outcome);
+        const second = el("input", "", { type: "checkbox", checked: !!f.second_review });
+        const asked = el("input", "", { type: "date", value: f.asked });
+        const response = el("textarea", "", { rows: 2, maxLength: 1000, value: f.response });
+        const problem = el("span", "", {});
+        problem.setAttribute("role", "alert");
+
+        const about = field("Evidence for a promise", promise);
+        const dated = field("Date", date);
+        const rating = el("fieldset", "", {}, el("legend", "Was the promise kept?"),
+          el("p", "A rating needs approved evidence, a second reviewer with a different political viewpoint and a request to the office for its response.", { className: "muted" }),
+          field("Outcome", outcome),
+          el("label", "", {}, second, "A second reviewer with a different political viewpoint agrees"),
+          el("div", "", { className: "pair" }, field("Date the office was asked to respond", asked), field("The office’s response, if any", response)));
+        function adapt() {
+          const isPromise = kind.value === "promise";
+          const id = labels.get(who.value);
+          const current = promise.value || String(f.promise || "");
+          const mine = approvedPromises.filter((p) => p.official === id && p.id !== f.id);
+          const waiting = current && !mine.some((p) => String(p.id) === current);
+          promise.replaceChildren(el("option", "Not about a promise", { value: "" }),
+            ...mine.map((p) => el("option", p.claim, { value: p.id })),
+            ...(waiting ? [el("option", "The promise it was found for (approve that first)", { value: current })] : []));
+          promise.value = current;
+          about.hidden = isPromise;
+          rating.hidden = !isPromise || f.status !== "approved";
+          dated.firstChild.textContent = isPromise ? "Date the promise was made" : "Date, if known";
+        }
+        kind.addEventListener("change", adapt);
+        who.addEventListener("change", () => { promise.replaceChildren(); f = { ...f, promise: null }; adapt(); });
+        card.addEventListener("promises", adapt);
+
+        async function decide(status) {
+          for (const b of card.querySelectorAll("button")) b.disabled = true;
+          try {
+            const saved = await send(`/api/findings/${f.id}`, {
+              status, official: labels.get(who.value) || "", kind: kind.value, claim: claim.value, date: date.value,
+              promise: Number(promise.value) || null, outcome: outcome.value, second_review: second.checked, asked: asked.value, response: response.value,
+            });
+            approvedPromises = (await api("/api/approved")).filter((x) => x.kind === "promise");
+            const next = finding(saved);
+            cards.set(f.id, next);
+            card.replaceWith(next);
+            next.querySelector("textarea").focus({ preventScroll: true });
+            for (const other of cards.values()) other.dispatchEvent(new Event("promises"));
+            refresh();
+          } catch (error) {
+            problem.textContent = error.message;
+            for (const b of card.querySelectorAll("button")) b.disabled = false;
+          }
+        }
+        const action = (label, status, primary) =>
+          el("button", label, { type: "button", className: primary ? "primary" : "", onclick: () => decide(status) });
+        const actions = f.status === "approved"
+          ? [action("Save changes", "approved", true), action("Withdraw", "new")]
+          : [action("Approve", "approved", true), ...(f.status === "new" ? [action("Dismiss", "dismissed")] : [])];
+        card.append(el("p", "", {}, el("strong", DECISIONS[f.status])), el("blockquote", `“${f.quote}”`), link,
+          el("div", facts.filter(Boolean).join(" · "), { className: "muted" }),
+          field("Claim, as the public will read it", claim),
+          el("div", "", { className: "pair" }, field("Official", who), field("Type", kind), dated, about),
+          rating, el("div", "", { className: "actions" }, ...actions, problem));
+        adapt();
+        return card;
+      }
+
+      // Cards are kept while a run adds more, so a poll never wipes a half-finished review.
+      const cards = new Map();
+      const list = el("div");
+      function drawCards(findings) {
+        for (const f of findings)
+          if (!cards.has(f.id)) {
+            cards.set(f.id, finding(f));
+            list.append(cards.get(f.id));
+          }
+      }
+      const parts = { top: el("div"), steps: el("div") };
       function draw(run) {
         const busy = run.status === "waiting" || run.status === "running";
-        const parts = [
+        const top = [
           el("h1", run.question),
-          el("p", `${STATUS[run.status]} · ${when(run.created)} · ${run.model}`, { className: "muted" }),
+          el("p", [officials.get(run.official), STATUS[run.status], when(run.created), run.model].filter(Boolean).join(" · "), { className: "muted" }),
         ];
-        if (run.status === "failed") parts.push(el("p", run.note));
-        parts.push(el("h2", `Findings (${run.findings.length})`));
-        parts.push(run.findings.length
-          ? el("p", "Each quote was matched to its page automatically. Check that it supports the claim before you use it.", { className: "muted" })
+        if (run.status === "failed") top.push(el("p", run.note));
+        if (run.status === "done" && run.note) top.push(el("h2", "What is still unclear, according to the AI"), el("p", run.note));
+        top.push(el("h2", `Findings (${run.findings.length})`));
+        top.push(run.findings.length
+          ? el("p", "Each quote was matched to its page automatically. Open the source and check that it supports the claim and is about the right person. Approving a finding puts it on the public site.", { className: "muted" })
           : el("p", busy ? "Findings appear here as they are saved." : "No supported findings were saved."));
-        parts.push(...run.findings.map(finding));
-        if (run.status === "done" && run.note) parts.push(el("h2", "What is still unclear, according to the AI"), el("p", run.note));
-        parts.push(el("details", "", { open: busy }, el("summary", `Steps taken (${run.steps.length})`), el("ol", "", {}, ...run.steps.map((s) => el("li", s)))));
-        $("run").replaceChildren(...parts);
+        parts.top.replaceChildren(...top);
+        drawCards(run.findings);
+        parts.steps.replaceChildren(el("details", "", { open: busy }, el("summary", `Steps taken (${run.steps.length})`), el("ol", "", {}, ...run.steps.map((s) => el("li", s)))));
+      }
+      function drawApproved(findings) {
+        parts.top.replaceChildren(el("h1", "On the public site"),
+          el("p", findings.length ? "Everything you approved. Changes reach the public site within about a minute." : "Nothing is approved yet.", { className: "muted" }));
+        parts.steps.replaceChildren();
+        drawCards(findings);
       }
       async function refresh() {
         clearTimeout(timer);
         try {
+          if (!officials.size) {
+            for (const o of await api("/api/officials")) {
+              const label = `${o.known_as}, ${o.office}`;
+              officials.set(o.id, label);
+              labels.set(label, o.id);
+            }
+            $("people").replaceChildren(...[...labels.keys()].map((value) => el("option", "", { value })));
+          }
           const runs = await api("/api/runs");
-          selected ||= runs[0]?.id || 0;
-          $("runs").replaceChildren(...runs.map((r) => {
-            const button = el("button", "", { type: "button", onclick: () => choose(r.id) }, el("span", r.question), el("span", `${STATUS[r.status]} · ${when(r.created)}`, { className: "muted" }));
-            button.setAttribute("aria-current", r.id === selected);
+          const approved = await api("/api/approved");
+          approvedPromises = approved.filter((f) => f.kind === "promise");
+          selected ||= runs[0]?.id || "approved";
+          const item = (id, title, detail) => {
+            const button = el("button", "", { type: "button", onclick: () => choose(id) }, el("span", title), el("span", detail, { className: "muted" }));
+            button.setAttribute("aria-current", id === selected);
             return el("li", "", {}, button);
-          }));
-          if (selected) {
+          };
+          $("runs").replaceChildren(item("approved", "On the public site", `${approved.length} approved`),
+            ...runs.map((r) => item(r.id, r.question, `${STATUS[r.status]} · ${when(r.created)}`)));
+          if (selected === "approved") drawApproved(approved);
+          else {
             const run = await api(`/api/runs/${selected}`);
             // Redraw only on a change, so a poll doesn't disturb reading.
-            if (JSON.stringify(run) !== shown) draw(run);
-            shown = JSON.stringify(run);
-          } else $("run").replaceChildren(el("p", "Your research will appear here."));
+            if (JSON.stringify([run.status, run.steps, run.findings.length]) !== shown) draw(run);
+            shown = JSON.stringify([run.status, run.steps, run.findings.length]);
+          }
           $("problem").textContent = "";
           if (runs.some((r) => r.status === "waiting" || r.status === "running")) timer = setTimeout(refresh, 3000);
         } catch (error) {
@@ -115,19 +246,24 @@
       }
       function choose(id) {
         selected = id;
+        shown = "";
+        cards.clear();
+        list.replaceChildren();
         history.replaceState(null, "", `#${id}`);
         refresh();
       }
+      $("promises").addEventListener("click", () => {
+        $("question").value = "What specific campaign promises has this official made, in their own words, and what happened with each one?";
+        $("question").focus();
+      });
       $("ask").addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = event.target.querySelector("button");
         button.disabled = true;
         try {
-          const { id } = await api("/api/runs", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ question: $("question").value }),
-          });
+          const official = labels.get($("who").value) || "";
+          if ($("who").value.trim() && !official) throw Error("Pick the official from the list, or leave that box empty.");
+          const { id } = await send("/api/runs", { question: $("question").value, official });
           $("question").value = "";
           choose(id);
         } catch (error) {
@@ -135,6 +271,7 @@
         }
         button.disabled = false;
       });
+      $("run").append(parts.top, list, parts.steps);
       refresh();
     </script>
   </body>

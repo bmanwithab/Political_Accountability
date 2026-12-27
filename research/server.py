@@ -1,4 +1,8 @@
-"""Private web service that queues research runs and keeps their findings."""
+"""Private web service that queues research runs and lets a person approve their findings.
+
+Only /health and /public/findings.json work without the password, and the second
+one holds approved findings only.
+"""
 
 import base64
 import hmac
@@ -18,20 +22,36 @@ import agent
 DATA = Path(os.environ.get("RESEARCH_DATA", "/data"))
 PASSWORD = os.environ.get("RESEARCH_PASSWORD", "")
 PAGE = Path(__file__).with_name("index.html")
+OFFICIALS = json.loads(Path(__file__).with_name("officials.json").read_text(encoding="utf-8"))
+BY_ID = {official["id"]: official for official in OFFICIALS}
+OUTCOMES = ("kept", "partly", "broken", "open")
 MAX_QUESTION = 1000
 MAX_WAITING = 10
 jobs = queue.Queue()
 
 SCHEMA = """
 create table if not exists runs (
-  id integer primary key, question text not null, model text not null,
+  id integer primary key, question text not null, official text not null default '', model text not null,
   status text not null, note text not null default '', created text not null
 );
-create table if not exists events (
-  id integer primary key, run integer not null references runs(id),
-  kind text not null, value text not null
+create table if not exists steps (
+  id integer primary key, run integer not null references runs(id), value text not null
 );
-create index if not exists events_run on events(run);
+create index if not exists steps_run on steps(run);
+create table if not exists findings (
+  id integer primary key, run integer not null references runs(id),
+  -- From the research. The quote and source never change after they are checked.
+  quote text not null, url text not null, title text not null,
+  government integer not null, retrieved text not null,
+  -- Suggested by the research, then settled by the reviewer.
+  official text not null, kind text not null, claim text not null, date text not null,
+  promise integer references findings(id),
+  -- Set only by the reviewer.
+  name text not null default '', status text not null default 'new', approved text not null default '',
+  outcome text not null default '', second_review integer not null default 0,
+  asked text not null default '', response text not null default ''
+);
+create index if not exists findings_run on findings(run);
 """
 
 
@@ -70,10 +90,21 @@ def work():
 
 def research(run_id):
     query("update runs set status='running' where id=?", run_id)
-    question = query("select question from runs where id=?", run_id)[0]["question"]
+    run = query("select question, official from runs where id=?", run_id)[0]
+    question = run["question"]
+    if run["official"]:
+        who = BY_ID[run["official"]]
+        names = " or ".join(dict.fromkeys((who["known_as"], who["name"])))
+        question = f"This is about {names}, {who['office']}, Georgia.\n\n{question}"
 
     def report(kind, value):
-        query("insert into events (run, kind, value) values (?, ?, ?)", run_id, kind, json.dumps(value))
+        if kind == "step":
+            query("insert into steps (run, value) values (?, ?)", run_id, value)
+            return None
+        fields = {**value, "run": run_id, "official": run["official"]}
+        names = ", ".join(fields)
+        marks = ", ".join("?" * len(fields))
+        return query(f"insert into findings ({names}) values ({marks}) returning id", *fields.values())[0]["id"]
 
     note = agent.Research(question, report).run()
     query("update runs set status='done', note=? where id=?", note, run_id)
@@ -83,12 +114,91 @@ def read_run(run_id):
     rows = query("select * from runs where id=?", run_id)
     if not rows:
         return None
-    events = query("select kind, value from events where run=? order by id", run_id)
-    values = {
-        kind: [json.loads(event["value"]) for event in events if event["kind"] == kind]
-        for kind in ("step", "finding")
-    }
-    return {**rows[0], "steps": values["step"], "findings": values["finding"]}
+    steps = [step["value"] for step in query("select value from steps where run=? order by id", run_id)]
+    return {**rows[0], "steps": steps, "findings": query("select * from findings where run=? order by id", run_id)}
+
+
+def review(finding_id, sent):
+    """Apply a reviewer's decision and return the finding. Raises ValueError with what is missing."""
+    if not query("select id from findings where id=?", finding_id):
+        return None
+    decide(finding_id, sent)
+    # A rating never outlives its evidence. It has to be reviewed again.
+    query(
+        """update findings set outcome='', second_review=0 where outcome<>'' and not exists
+        (select 1 from findings proof where proof.promise=findings.id and proof.status='approved')"""
+    )
+    return query("select * from findings where id=?", finding_id)[0]
+
+
+def decide(finding_id, sent):
+    text = {k: str(sent.get(k) or "").strip() for k in ("status", "official", "kind", "claim", "date", "outcome", "asked", "response")}
+    promise = sent.get("promise") or None
+    second = sent.get("second_review") is True
+    evidence = query("select official from findings where promise=? and status='approved'", finding_id)
+
+    if text["status"] not in ("new", "approved", "dismissed"):
+        raise ValueError("Unknown decision.")
+    if text["status"] != "approved":
+        if evidence:
+            raise ValueError("Withdraw the evidence for this promise first.")
+        query("update findings set status=?, approved='' where id=?", text["status"], finding_id)
+        return
+
+    if text["official"] not in BY_ID:
+        raise ValueError("Choose the official from the list.")
+    if text["kind"] not in ("fact", "promise"):
+        raise ValueError("Choose fact or campaign promise.")
+    if not 10 <= len(text["claim"]) <= 500:
+        raise ValueError("Write the claim in 10 to 500 characters.")
+    if text["date"] and not agent.is_date(text["date"]):
+        raise ValueError("Enter a real date that is not in the future.")
+    if evidence and (text["kind"] != "promise" or evidence[0]["official"] != text["official"]):
+        raise ValueError("Withdraw the evidence for this promise before you change its type or official.")
+    if text["kind"] == "promise":
+        promise = None
+        if not text["date"]:
+            raise ValueError("Enter the date the promise was made.")
+        if text["outcome"]:
+            if text["outcome"] not in OUTCOMES:
+                raise ValueError("Unknown outcome.")
+            if not evidence:
+                raise ValueError("Approve at least one piece of evidence for this promise before you rate it.")
+            if not second:
+                raise ValueError("Someone with a different political viewpoint must review it before you rate it.")
+            if not agent.is_date(text["asked"]):
+                raise ValueError("Enter the date you asked the office to respond.")
+        if len(text["response"]) > 1000:
+            raise ValueError("Keep the office's response under 1,000 characters.")
+    else:
+        text.update(outcome="", asked="", response="")
+        second = False
+        if promise is not None and not query(
+            "select id from findings where id=? and id<>? and kind='promise' and status='approved' and official=?",
+            int(promise), finding_id, text["official"],
+        ):
+            raise ValueError("Approve the promise first, for the same official.")
+    query(
+        """update findings set status='approved', official=?, name=?, kind=?, claim=?, date=?, promise=?, outcome=?,
+        second_review=?, asked=?, response=?, approved=case approved when '' then ? else approved end where id=?""",
+        text["official"], BY_ID[text["official"]]["name"], text["kind"], text["claim"], text["date"], promise, text["outcome"],
+        second, text["asked"], text["response"], agent.today().isoformat(), finding_id,
+    )
+
+
+def published():
+    """Approved findings for the public site, with evidence nested under its promise."""
+    rows = query("select * from findings where status='approved' order by date desc, id")
+    # The name was stored at approval, so the site can drop a finding if an office's id passes to someone else.
+    fields = ("id", "official", "name", "kind", "claim", "quote", "url", "title", "date", "retrieved", "approved")
+    shown = {row["id"]: {f: row[f] for f in fields} for row in rows}
+    for row in rows:
+        item = shown[row["id"]]
+        if row["kind"] == "promise":
+            proof = [shown[r["id"]] for r in rows if r["promise"] == row["id"]]
+            item["evidence"] = proof
+            item.update({f: row[f] for f in ("outcome", "asked", "response")})
+    return [shown[r["id"]] for r in rows if not r["promise"]]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -123,12 +233,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self.reply(200, {"ok": True})
+        if self.path == "/public/findings.json":
+            return self.reply(200, published())
         if not self.allowed():
             return None
         if self.path == "/":
             return self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/runs":
             return self.reply(200, query("select id, question, status, created from runs order by id desc limit 200"))
+        if self.path == "/api/officials":
+            return self.reply(200, OFFICIALS)
+        if self.path == "/api/approved":
+            return self.reply(200, query("select * from findings where status='approved' order by id desc"))
         match = re.fullmatch(r"/api/runs/(\d{1,15})", self.path)
         run = read_run(int(match[1])) if match else None
         return self.reply(200, run) if run else self.reply(404, {"error": "Not found."})
@@ -136,25 +252,41 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             return None
-        if self.path != "/api/runs":
-            return self.reply(404, {"error": "Not found."})
-        # Another site cannot send this type without permission, so it can't start runs.
+        # Another site cannot send this type without permission, so it can't act for the reviewer.
         if self.headers.get_content_type() != "application/json":
             return self.reply(415, {"error": "Send JSON."})
         try:
             size = int(self.headers.get("Content-Length", ""))
             if not 0 < size <= 20_000:
                 raise ValueError
-            question = json.loads(self.rfile.read(size))["question"].strip()
-        except (ValueError, KeyError, TypeError, AttributeError):
-            return self.reply(400, {"error": "Send a question."})
+            sent = json.loads(self.rfile.read(size))
+            if not isinstance(sent, dict):
+                raise ValueError
+        except ValueError:
+            return self.reply(400, {"error": "Send a JSON object."})
+        if self.path == "/api/runs":
+            return self.add_run(sent)
+        match = re.fullmatch(r"/api/findings/(\d{1,15})", self.path)
+        if not match:
+            return self.reply(404, {"error": "Not found."})
+        try:
+            finding = review(int(match[1]), sent)
+        except (TypeError, ValueError) as error:
+            return self.reply(400, {"error": str(error)})
+        return self.reply(200, finding) if finding else self.reply(404, {"error": "Not found."})
+
+    def add_run(self, sent):
+        question, official = str(sent.get("question") or "").strip(), str(sent.get("official") or "")
         if not 10 <= len(question) <= MAX_QUESTION:
             return self.reply(400, {"error": f"Write a question of 10 to {MAX_QUESTION} characters."})
+        if official and official not in BY_ID:
+            return self.reply(400, {"error": "Choose the official from the list."})
         if jobs.qsize() >= MAX_WAITING:
             return self.reply(429, {"error": "Too many runs are waiting. Try again when some finish."})
         run_id = query(
-            "insert into runs (question, model, status, created) values (?, ?, 'waiting', ?) returning id",
+            "insert into runs (question, official, model, status, created) values (?, ?, ?, 'waiting', ?) returning id",
             question,
+            official,
             agent.MODEL,
             datetime.now(timezone.utc).isoformat(timespec="seconds"),
         )[0]["id"]

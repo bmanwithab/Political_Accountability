@@ -61,4 +61,8 @@ assert f'part{len(files) + 1}.js' in grown
 docker = (root / "Dockerfile").read_text()
 for name in re.findall(r'src="([a-z]+\.js)', html):
     assert name in docker, name
+# The research service must offer the same officials.
+import officials
+
+assert officials.target.read_text(encoding="utf-8") == officials.text(), "Run python tools/officials.py"
 print("release checks passed")

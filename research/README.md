@@ -2,16 +2,29 @@
 
 A private tool that researches a question and collects sources for Georgia Record. It uses the DeepSeek V4.1 Flash 1214 model on Ollama Cloud (`deepseek-v4.1-flash:1214`) and [Ollama's web search and page reader](https://docs.ollama.com/capabilities/web-search).
 
-It runs as its own container, apart from the public site. It never changes the public site or its data. Someone has to check a finding before it is used.
+It runs as its own container, apart from the public site. Nothing it finds is public until a person approves it on its page.
 
 ## What it does
 
-1. You enter a question on its page.
+1. You pick an official, if the question is about one, and enter a question on its page. There is a ready-made question for campaign promises.
 2. The model searches the web and opens pages.
 3. It saves findings. Each has a one-sentence claim, a quote, the page address and dates.
 4. The service checks that the model opened the page and that the quoted words are on it. If not, the finding is refused.
 
+5. You open the source, correct the claim, official, type or date if needed, and approve or dismiss the finding.
+6. Approved findings appear on the official's dashboard within about a minute. Withdraw one to take it down.
+
 The check compares words and ignores punctuation, capitals and formatting. It can't tell whether the quote supports the claim, whether the page is right or whether it is about the right person. The instructions in `agent.py` ask for the same treatment of every party and for evidence on every side, but a model can still miss things.
+
+## Campaign promises
+
+A promise needs the official's own words and the date they were said. Evidence of what happened is saved separately and linked to the promise. A promise shows "Not rated" until a reviewer marks it kept, partly kept, broken or still open. The service allows a rating only with all of these:
+
+- at least one approved piece of evidence
+- confirmation that a second reviewer with a different political viewpoint agrees
+- the date the office was asked to respond
+
+If the last evidence is withdrawn, the rating is cleared. The public site shows counts, never a percentage, because the result would depend on which promises were researched.
 
 ## Set it up in Coolify
 
@@ -32,6 +45,8 @@ Add these environment variables in Coolify. Never commit them.
 | `OLLAMA_API_KEY` | A key from [Ollama's key settings](https://ollama.com/settings/keys) |
 | `RESEARCH_PASSWORD` | A long random password for opening the page. Any user name works |
 
+Then add `RESEARCH_URL` to the **public site's** variables, set to this service's address with no slash at the end, such as `https://research.example.com`, and redeploy the public site. It reads approved findings from `/public/findings.json`, which is the only data available without the password. During an outage it keeps showing the last copy it fetched. A redeployed site has no copy until it reaches the service again.
+
 Use an HTTPS domain, because the browser sends the password with each request. The service won't start without both variables.
 
 Optional variables are `OLLAMA_MODEL`, `RESEARCH_MAX_TURNS` (20 model turns per run by default), `RESEARCH_DATA` and `PORT`.
@@ -50,11 +65,15 @@ Then open <http://127.0.0.1:8090/>.
 
 ## API
 
-Every address except `/health` needs the password through HTTP Basic authentication.
+Every address except `/health` and `/public/findings.json` needs the password through HTTP Basic authentication.
 
-- `POST /api/runs` with `{"question": "..."}` starts a run and returns its `id`.
+- `POST /api/runs` with `{"question": "...", "official": "O000174"}` starts a run and returns its `id`.
 - `GET /api/runs` lists the latest 200 runs.
 - `GET /api/runs/{id}` returns the status, steps, findings and closing note.
+- `GET /api/approved` lists approved findings.
+- `POST /api/findings/{id}` saves a decision. See `decide` in `server.py`.
+
+`officials.json` lists the officials. Run `python tools/officials.py` from the repository root after the public snapshot changes.
 
 ## Tests
 

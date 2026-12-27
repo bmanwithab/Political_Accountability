@@ -11,7 +11,7 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
-from datetime import date
+from datetime import date as Date
 from urllib.parse import urlsplit
 
 HOST = os.environ.get("OLLAMA_HOST", "https://ollama.com").rstrip("/")
@@ -33,6 +33,16 @@ How to work
 - Confirm that a page is about the right person. Check the office, district and
   dates, because names repeat.
 - Save each separate fact as its own finding with save_finding.
+
+Campaign promises
+- A promise is something the official said they would do, in their own words: a
+  speech, interview, debate, campaign page or post. A slogan, a value or an
+  opponent's description is not a promise.
+- Save it with kind "promise" and the date it was said. The quote must hold the
+  official's own words.
+- Then look for what happened, for and against, and save each piece of evidence as a
+  fact with the number of the promise it belongs to. Don't say whether a promise was
+  kept. People decide that.
 
 Fairness
 - Treat every party and official the same way. Look for evidence on every side of the
@@ -83,7 +93,12 @@ TOOLS = [
             "type": "string",
             "description": "One continuous passage of 5 to 100 words, copied exactly from that page.",
         },
-        published={"type": "string", "description": "The page's own date as YYYY-MM-DD, if it shows one."},
+        date={
+            "type": "string",
+            "description": "YYYY-MM-DD. For a promise, the day it was said. Otherwise the page's own date, if shown.",
+        },
+        kind={"type": "string", "enum": ["fact", "promise"], "description": "Leave out for a fact."},
+        promise={"type": "integer", "description": "For evidence, the number of the saved promise it is about."},
     ),
 ]
 
@@ -178,24 +193,40 @@ def web_url(value):
     return parts._replace(fragment="").geturl()
 
 
+def today():
+    return Date.today()
+
+
+def is_date(value):
+    try:
+        return bool(re.fullmatch(r"\d{4}-\d\d-\d\d", value)) and Date.fromisoformat(value) <= today()
+    except ValueError:
+        return False
+
+
 def is_government(url):
     host = urlsplit(url).hostname or ""
     return host.endswith((".gov", ".mil", ".ga.us"))
 
 
 class Research:
-    """One run. `report(kind, value)` receives each step and finding as it happens."""
+    """One run.
+
+    `report(kind, value)` receives each step and finding as it happens. For a
+    finding it returns the number the model uses to refer to it.
+    """
 
     def __init__(self, question, report):
         self.question = question
         self.report = report
         self.pages = {}
         self.saved = set()
+        self.promises = set()
 
     def run(self):
         """Return the model's closing note. Findings go to `report`."""
         messages = [
-            {"role": "system", "content": PROMPT.format(today=date.today().isoformat())},
+            {"role": "system", "content": PROMPT.format(today=today().isoformat())},
             {"role": "user", "content": self.question},
         ]
         calls = 0
@@ -258,8 +289,8 @@ class Research:
             "next_start": end if end < len(page["content"]) else None,
         }
 
-    def save(self, claim, url, quote, published=""):
-        url, claim, quote = web_url(url), str(claim).strip(), str(quote).strip()
+    def save(self, claim, url, quote, date="", kind="fact", promise=None):
+        url, claim, quote, date = web_url(url), str(claim).strip(), str(quote).strip(), str(date or "")
         if not claim:
             raise ToolError("Give the claim.")
         if url not in self.pages:
@@ -268,21 +299,34 @@ class Research:
             raise ToolError("Quote one passage of 5 to 100 words.")
         if not has_quote(self.pages[url]["content"], quote):
             raise ToolError("That passage is not on the page. Copy it exactly, without joining separate parts.")
+        if kind not in ("fact", "promise"):
+            raise ToolError("The kind is fact or promise.")
+        if not is_date(date):
+            date = ""
+        if kind == "promise":
+            promise = None
+            if not date:
+                raise ToolError("Give the date the promise was made as YYYY-MM-DD.")
+        elif promise is not None and promise not in self.promises:
+            raise ToolError("There is no saved promise with that number.")
         key = (url, " ".join(words(quote)), " ".join(words(claim)))
         if key in self.saved:
             raise ToolError("You already saved that finding.")
         self.saved.add(key)
-        published = str(published or "")
-        self.report(
+        number = self.report(
             "finding",
             {
                 "claim": claim,
                 "url": url,
                 "title": self.pages[url]["title"],
                 "quote": quote,
-                "published": published if re.fullmatch(r"\d{4}-\d\d-\d\d", published) else "",
+                "date": date,
+                "kind": kind,
+                "promise": promise,
                 "government": is_government(url),
-                "retrieved": date.today().isoformat(),
+                "retrieved": today().isoformat(),
             },
         )
-        return {"saved": True}
+        if kind == "promise":
+            self.promises.add(number)
+        return {"saved": number}

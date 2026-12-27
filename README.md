@@ -48,7 +48,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, records.js, scorecard.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, records.js, scorecard.js, dashboard.js, findings.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 

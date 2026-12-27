@@ -42,6 +42,8 @@ class FakeOllama(BaseHTTPRequestHandler):
             text = PAGE if body["url"] == PAGE_URL else "word " * 10_000
             return self.send(200, json.dumps({"title": "Minutes", "content": text, "links": None}).encode())
         reply = FakeOllama.script.pop(0)
+        if callable(reply):
+            reply = reply(body)
         if isinstance(reply, str):
             parts = [{"message": {"thinking": "hm"}}, {"message": {"content": reply[:3]}}, {"message": {"content": reply[3:]}}]
         else:
@@ -76,7 +78,12 @@ class AgentTest(unittest.TestCase):
 
     def run_script(self, *script):
         FakeOllama.script = list(script)
-        run = agent.Research("Who voted?", lambda kind, value: self.events.append((kind, value)))
+
+        def report(kind, value):
+            self.events.append((kind, value))
+            return len(self.events)
+
+        run = agent.Research("Who voted?", report)
         return run.run()
 
     def findings(self):
@@ -90,12 +97,12 @@ class AgentTest(unittest.TestCase):
         note = self.run_script(
             [("search_web", {"query": "vote"})],
             [("open_page", {"url": PAGE_URL + "#top"})],
-            [("save_finding", {"claim": "The amendment passed 33-22.", "url": PAGE_URL, "quote": QUOTE, "published": "2026-03-01"})],
+            [("save_finding", {"claim": "The amendment passed 33-22.", "url": PAGE_URL, "quote": QUOTE, "date": "2026-03-01"})],
             "Nothing else found.",
         )
         self.assertEqual(note, "Nothing else found.")
         [finding] = self.findings()
-        self.assertEqual((finding["url"], finding["published"], finding["government"]), (PAGE_URL, "2026-03-01", True))
+        self.assertEqual((finding["url"], finding["date"], finding["government"]), (PAGE_URL, "2026-03-01", True))
         for path, headers, body in FakeOllama.requests:
             self.assertEqual(headers["Authorization"], "Bearer test-key")
             if path == "/api/chat":
@@ -122,6 +129,25 @@ class AgentTest(unittest.TestCase):
         replies = self.tool_replies()
         self.assertEqual([("error" in r) for r in replies], [True, False] + [True] * 6 + [False, True])
         self.assertEqual(len(self.findings()), 1)
+
+    def test_promises_need_a_date_and_evidence_needs_a_promise(self):
+        def save(**changes):
+            return ("save_finding", {"claim": "A claim.", "url": PAGE_URL, "quote": QUOTE, **changes})
+
+        self.run_script(
+            [("open_page", {"url": PAGE_URL})],
+            [
+                save(kind="promise"),
+                save(kind="promise", date="2099-01-01"),
+                save(claim="Evidence.", promise=2),
+                save(kind="promise", date="2022-05-01"),  # the second event, so number 2
+                save(claim="Evidence.", promise=2),
+                save(kind="rumor"),
+            ],
+            "Done.",
+        )
+        self.assertEqual([("error" in r) for r in self.tool_replies()], [False, True, True, True, False, False, True])
+        self.assertEqual([(f["kind"], f["promise"]) for f in self.findings()], [("promise", None), ("fact", 2)])
 
     def test_bad_calls_do_not_end_the_run(self):
         self.run_script(
@@ -199,7 +225,7 @@ class ServerTest(unittest.TestCase):
 
     def test_rejects_bad_requests(self):
         self.assertEqual(self.call("/api/runs", {"question": "Who voted for it?"}, kind="text/plain")[0], 415)
-        for body in ({}, [], {"question": 5}, {"question": "short"}, {"question": "x" * 1001}):
+        for body in ({}, [], {"question": 5}, {"question": "short"}, {"question": "x" * 1001}, {"question": "Who voted for it?", "official": "nobody"}):
             self.assertEqual(self.call("/api/runs", body)[0], 400)
         self.assertEqual(self.call("/api/runs/999")[0], 404)
         self.assertEqual(self.call("/api/runs/../server.py")[0], 404)
@@ -223,6 +249,63 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.finish(first)["status"], "failed")
         second = self.call("/api/runs", {"question": "This one will finish."})[1]["id"]
         self.assertEqual(self.finish(second)["status"], "done")
+
+    def add_findings(self):
+        """Run research that saves a promise and its evidence. Return both ids."""
+        FakeOllama.failures = []
+        save = {"url": PAGE_URL, "quote": QUOTE}
+        FakeOllama.script = [
+            [("open_page", {"url": PAGE_URL}), ("save_finding", {**save, "claim": "Promised a vote.", "kind": "promise", "date": "2022-05-01"})],
+            lambda body: [("save_finding", {**save, "claim": "The vote was held.", "promise": json.loads(body["messages"][-1]["content"])["saved"]})],
+            "Done.",
+        ]
+        run_id = self.call("/api/runs", {"question": "What was promised?", "official": "O000174"})[1]["id"]
+        run = self.finish(run_id)
+        asked = [body for path, _, body in FakeOllama.requests if path == "/api/chat"][-1]["messages"][1]["content"]
+        self.assertIn("Jon Ossoff, U.S. Senate", asked)
+        promise, evidence = run["findings"]
+        self.assertEqual(evidence["promise"], promise["id"])
+        return promise, evidence
+
+    def public(self):
+        return self.call("/public/findings.json", password=None)[1]
+
+    def test_only_approved_findings_are_public(self):
+        promise, evidence = self.add_findings()
+        before = self.public()
+
+        def decide(finding, status="approved", **changes):
+            return self.call(f"/api/findings/{finding['id']}", {**finding, "status": status, **changes})
+
+        def shown():
+            return [f for f in self.public() if f["id"] in (promise["id"], evidence["id"])]
+
+        self.assertEqual(shown(), [])
+        self.assertEqual(decide(evidence)[0], 400)  # its promise is not approved
+        for bad in ({"official": "nobody"}, {"claim": "x"}, {"date": ""}, {"date": "2099-01-01"}, {"date": "2022-02-31"}, {"kind": "x"}):
+            self.assertEqual(decide(promise, **bad)[0], 400, bad)
+        self.assertEqual(self.call(f"/api/findings/{promise['id']}", {**promise, "status": "approved"}, "wrong")[0], 401)
+        self.assertEqual(shown(), [])
+
+        self.assertEqual(decide(promise, quote="Something else entirely")[1]["quote"], QUOTE)
+        [public] = shown()
+        self.assertEqual((public["name"], public["outcome"], public["evidence"]), ("Jon Ossoff", "", []))
+
+        rating = {"outcome": "kept", "second_review": True, "asked": "2026-12-01", "response": "We agree."}
+        self.assertEqual(decide(promise, **rating)[0], 400)  # no evidence yet
+        self.assertEqual(decide(evidence)[0], 200)
+        for name, bad in {"outcome": "great", "second_review": False, "asked": ""}.items():
+            self.assertEqual(decide(promise, **{**rating, name: bad})[0], 400, name)
+        self.assertEqual(decide(promise, **rating)[0], 200)
+        [public] = shown()
+        self.assertEqual((public["outcome"], public["response"], len(public["evidence"])), ("kept", "We agree.", 1))
+
+        self.assertEqual(decide(promise, "new")[0], 400)  # evidence is still attached
+        self.assertEqual(decide(promise, kind="fact")[0], 400)
+        self.assertEqual(decide(evidence, "dismissed")[0], 200)
+        self.assertEqual(shown()[0]["outcome"], "")
+        self.assertEqual(decide(promise, "new")[0], 200)
+        self.assertEqual(self.public(), before)
 
     def test_restart(self):
         sql = "insert into runs (question, model, status, created) values ('q', 'm', ?, 'now') returning id"

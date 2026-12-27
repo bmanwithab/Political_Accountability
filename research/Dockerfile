@@ -1,6 +1,6 @@
 FROM python:3.13-alpine
 WORKDIR /app
-COPY agent.py server.py index.html ./
+COPY agent.py server.py index.html officials.json ./
 ENV PYTHONUNBUFFERED=1
 VOLUME /data
 EXPOSE 8090

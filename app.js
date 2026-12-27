@@ -1071,12 +1071,7 @@ const special = {
   ethics: () =>
     `<p class="lead">State campaign finance, personal financial disclosures and lobbying are kept in separate official databases. Search them by name.</p>${note("A donation, trade or committee seat alone does not prove a conflict of interest. We don’t score or accuse anyone.")}
  <section><h2>Georgia</h2><div class="links">${portals.state()}</div></section><section><h2>Congress</h2><div class="links">${portals.federal()}${pageLink("trades", "Stock trades in this site")}${pageLink("money", "Campaign money in this site")}</div></section>`,
-  claims: () =>
-    `<p class="lead">Two office statements show how promise tracking could work. Both are the offices’ own claims. Neither has been independently checked, and we don’t calculate a promise score.</p><h2>How a promise would be scored</h2><p>We would mark a promise kept, partly kept, broken or still open only with all three of these: the official’s own dated words, public evidence of what happened, and a review by people from more than one political viewpoint. The office would get a chance to respond. Until that exists, every official shows “Not available” instead of a number.</p><div class="rows">${Object.entries(
-      statements,
-    )
-      .map(([k, s]) => `<h2>${pageLink("official", P[k].n, { id: k }, "")}</h2>${s}`)
-      .join("")}</div>${note("To see whether someone’s position changed, search a topic in " + pageLink("votes", "Votes") + " and read the motions across years. Bills with similar titles can say different things.")}`,
+  claims: promisesPage,
   fix: () =>
     `<p class="lead">Tell us what is wrong, which record it is on, and link to public evidence. Corrections are public on GitHub, so leave out personal information. You will review it before it is posted.</p><label class="field"><span>What needs correcting?</span><textarea id="issue" rows="6"></textarea></label><div class="tools">${btn("Continue on GitHub", `window.open('https://github.com/bmanwithab/Political_Accountability/issues/new?title=Record+correction&body='+encodeURIComponent(val('issue')),'_blank','noopener')`, "primary")}${btn("Save a copy", `download('correction.txt',val('issue'),'text/plain')`)}</div><section><h2>Corrections made</h2><div class="rows">${corrections.map(([d, t, s]) => row(day(d), t, esc(s))).join("")}</div></section>`,
   sources: () => `<div class="prose"><p class="lead">Snapshot dated December 27, 2026, covering 2017 to 2026. Each source has its own cutoff.</p>
@@ -1091,13 +1086,14 @@ const special = {
  <h3>Spending supported</h3><p>Yea votes among a member’s final yea or nay votes on measures titled as appropriations.</p>
  <h3>Bills introduced</h3><p>Only the lead sponsor is credited. A bill counts as law when the governor signed it, or when Congress.gov says it became public law.</p>
  <h3>Plain-English summaries</h3><p>AI wrote the summaries of ${num(Object.values(R.bills).filter((b) => b[4]).length)} Georgia measures that had close final votes, using only the official title and abstract. They are labeled. Other bills show the official summary, which our source cuts at 500 characters.</p>
+ <h3>Promises and reviewed findings</h3><p>AI helps search for sources. Software checks that each quote is on the page it names. A person then checks the source before anything appears here, and we label these entries. Officials are researched one at a time, so having no entries says nothing about an official. ${pageLink("claims", "How promises are rated")}</p>
  <h3>Common ground</h3><p>Most voting Democrats and most voting Republicans from Georgia chose the same side. Opposite sides means their majorities differed. ${pageLink("unity", "Full method")}</p>
  <h2>What is included</h2>
  <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills, sponsors and vetoes cover the 2025–26 regular session only.</p>
  <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>
  <p><b>Officials.</b> Party and district on a dashboard reflect the latest listing. Votes use the matching session. ZIP matches use 2023 district maps. Five people who moved from the legislature to another office have both records joined by hand. Other listings that share a name are kept apart.</p>
  <p><b>Money.</b> FEC summaries span five cycles and link to officials by FEC ID only. Several campaign records for one person are shown separately, because money moved between them would be counted twice. Stock trades cover five filers. Georgia donations, lobbying and personal finances are only in the ${pageLink("ethics", "official databases")}.</p>
- <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. We hold no named donors, lobbying links, scored promises or verified public opinion.</p>
+ <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. We hold no named donors, lobbying links or verified public opinion.</p>
  <h2>Where the records come from</h2><p>VoteGA.org, adapted, filtered, joined and compressed under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Its sources include the Georgia General Assembly, Secretary of State, Governor, local offices, Clerk of the House, Senate, Congress.gov and Kadoa. ZIP data uses Georgia reapportionment plans, Census blocks, HUD–USPS and USPS. Portrait credits appear on dashboards. Media rights stay with their owners.</p>
  <p>Lewis, Jeffrey B., Keith Poole, Howard Rosenthal, Adam Boche, Aaron Rudkin, and Luke Sonnet (2026). ${link("https://voteview.com/", "Voteview: Congressional Roll-Call Votes Database")}. Campaign totals come from the Federal Election Commission.</p>
  <div class="links">${link("https://www.votega.org/", "VoteGA")}${link("https://www.legis.ga.gov/", "Georgia General Assembly")}${link("https://gov.georgia.gov/", "Governor’s office")}${link("https://sos.ga.gov/elections-division", "Georgia elections")}${link("https://clerk.house.gov/Votes", "U.S. House votes")}${link("https://www.senate.gov/legislative/votes_new.htm", "U.S. Senate votes")}${link("https://bioguide.congress.gov/", "Congressional biographies")}${link("https://voteview.com/articles/data_help_votes", "Vote codes")}${link("https://www.fec.gov/campaign-finance-data/all-candidates-file-description/", "FEC field guide")}${link("https://www.congress.gov/help/legislative-glossary", "Congress glossary")}${pageLink("fix", "Report a correction")}</div></div>`,
@@ -1149,6 +1145,7 @@ async function start() {
     D = data;
     P = D.people;
     prepare();
+    await loadFindings();
     render();
   } catch (e) {
     console.error(e);

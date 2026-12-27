@@ -98,7 +98,7 @@ Check record counts by year and chamber, duplicate roll IDs, party and office ch
 
 ## Research service
 
-`research/` is a separate, password-protected container that researches questions with Ollama Cloud. Read research/README.md before changing it. Run `python research/test_research.py` after a change. Keep it out of the public site's image, keep keys in environment variables, and never publish its findings without a person's review.
+`research/` is a separate, password-protected container that researches questions with Ollama Cloud. Read research/README.md before changing it. Run `python research/test_research.py` after a change. Keep it out of the public site's image, keep keys in environment variables, and never publish its findings without a person's review. findings.js shows approved findings, which nginx proxies at `/findings.json` from `RESEARCH_URL`. deploy/site.conf is a template that the nginx image fills in at startup. Run `python tools/officials.py` after the snapshot, `offices`, `ballotNames` or `earlierRecord` change.
 
 ## Coolify handoff
 

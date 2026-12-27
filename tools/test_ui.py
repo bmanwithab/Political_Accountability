@@ -22,6 +22,8 @@ with sync_playwright() as w:
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     ev = p.evaluate
+    # The tests set their own findings, so they don't depend on the research service.
+    p.route("**/findings.json", lambda route: route.fulfill(json=[]))
 
     def open_at(h):
         p.goto("about:blank")
@@ -261,6 +263,26 @@ with sync_playwright() as w:
         assert "DTSTART;VALUE=DATE:20270920" in open(got.value.path()).read()
         go("#elections?q=151")
         assert "went to a runoff" in text("#results")
+
+        # Reviewed findings. A name that no longer matches the office holder must not show.
+        go("#official?id=O000174")
+        assert not p.locator("#s-findings").count()
+        ev("""() => {
+          const f = (id, more) => ({ id, official: 'O000174', name: 'Jon Ossoff', kind: 'fact', claim: 'Claim ' + id, quote: 'A <b>quote</b>',
+            url: 'https://www.senate.gov/x', title: 'Page', date: '2022-05-01', retrieved: '2026-12-27', approved: '2026-12-27', ...more });
+          const promise = { kind: 'promise', asked: '2026-12-01', response: '' };
+          findings = [f(1, { ...promise, outcome: 'kept', evidence: [f(2)] }), f(3, { ...promise, outcome: '', evidence: [] }), f(4),
+            f(5, { name: 'Someone Else', claim: 'WRONG PERSON' }), f(6, { ...promise, official: 'ga-governor', name: 'Someone Else', claim: 'WRONG PERSON', outcome: '', evidence: [] })];
+          refresh();
+        }""")
+        assert p.locator("#s-findings .promise").count() == 2 and p.locator("#s-findings blockquote b").count() == 0
+        assert "2 promises found" in text("#s-score") and "Kept: 1. Not rated: 1." in text("#s-score")
+        assert "WRONG PERSON" not in text("main")
+        go("#claims")
+        assert p.locator("main .promise").count() == 2 and "WRONG PERSON" not in text("main")
+        go("#official?id=ga-governor")
+        assert not p.locator("#s-findings").count()
+        ev("findings = []")
 
         # Mobile menu.
         p.set_viewport_size({"width": 390, "height": 844})

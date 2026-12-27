@@ -1467,3 +1467,11 @@ footer .muted a {
     display: none;
   }
 }
+
+/* Quoted passages in promises and reviewed findings */
+blockquote {
+  margin: 8px 0;
+  padding: 8px 14px;
+  border-left: 3px solid currentColor;
+  overflow-wrap: anywhere;
+}
