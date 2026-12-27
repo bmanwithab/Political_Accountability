@@ -1,6 +1,6 @@
 FROM nginx:stable-alpine AS package
 WORKDIR /src
-COPY deploy/package.sh index.html app.js dashboard.js unity.js communities.js style.css part*.js ./
+COPY deploy/package.sh index.html app.js dashboard.js scorecard.js unity.js communities.js records.js style.css part*.js ./
 RUN sh package.sh /site
 
 FROM nginx:stable-alpine

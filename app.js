@@ -177,6 +177,7 @@ const val = (id) => $(id)?.value || "";
 const cite = (text) => `<div class="muted citation">Source: ${esc(text)}</div>`;
 
 let D,
+  R,
   P,
   V,
   all,
@@ -531,7 +532,7 @@ function home() {
  ]
    .map(([k, t, s]) => `<a href="#${k}"><b>${t}</b><span>${s}</span></a>`)
    .join("")}</div></section>
- <section class="fair"><h2>The same rules for everyone</h2><div><p><b>One layout.</b> Every official’s page uses the same order and the same formulas. A section appears whenever we hold records for it.</p><p><b>No grades.</b> We show counts and percentages with their totals. We don’t rate, endorse or predict.</p><p><b>Neutral colors.</b> Yea and nay each have one color for both parties. Lists are alphabetical.</p><p><b>Gaps are stated.</b> When a record is missing we say so. Missing never means zero or wrongdoing.</p></div>${pageLink("sources", "Read how we count")}</section></div>`;
+ <section class="fair"><h2>The same rules for everyone</h2><div><p><b>One layout.</b> Every official’s page uses the same order and the same formulas. A section appears whenever we hold records for it.</p><p><b>One score, one meaning.</b> The overall score is voting participation. Everything else is shown as plain counts. We don’t rate, endorse or predict.</p><p><b>Neutral colors.</b> Yea and nay each have one color for both parties. Lists are alphabetical.</p><p><b>Gaps are stated.</b> When a record is missing we say so. Missing never means zero or wrongdoing.</p></div>${pageLink("sources", "Read how we count")}</section></div>`;
 }
 function startHome() {
   const target = $("agree");
@@ -585,14 +586,14 @@ const placeholders = {
   schools: "District name",
   elections: "Office, candidate or district number",
 };
-const billStages = ["Signed by governor", "Passed a chamber", "In committee or on calendar", "Did not advance", "Adopted resolution"];
+const billStages = ["Signed by governor", "Vetoed", "Passed a chamber, not enacted", "Did not pass a chamber", "Adopted resolution"];
+// The 2025–26 session is over, so every measure has a final outcome.
 function billStage(b) {
-  const s = b[2] || "";
-  if (/signed by governor/i.test(s)) return billStages[0];
-  if (/read and adopted/i.test(s)) return billStages[4];
-  if (/lost|withdrawn bill/i.test(s)) return billStages[3];
-  if (/passed|agreed|transmitted|disagreed/i.test(s)) return billStages[1];
-  return billStages[2];
+  const [kind, label] = billInfo(b[0]);
+  if (kind === "signed") return billStages[0];
+  if (kind === "vetoed") return billStages[1];
+  if (kind === "adopted") return billStages[4];
+  return /^Passed/.test(label) ? billStages[2] : billStages[3];
 }
 const isBill = (b) => /^[HS]B/.test(b[0]);
 function listPage() {
@@ -627,8 +628,10 @@ function listPage() {
         ["", "All votes"],
         ["final", "Final votes on bills"],
         ["key", "Close final votes"],
+        ["spending", "Spending bills"],
         ["nominee", "Nominations"],
       ], a("k")) +
+      issuePick("issue", a("i"), "query()") +
       pick("position", scope ? "Their vote" : "Your choices", [
         ["", scope ? "Any" : "All votes"],
         ...(scope ? ["Yea", "Nay", "Not voting", "Excused"] : []),
@@ -663,7 +666,7 @@ function listPage() {
     elections: link("https://mvp.sos.ga.gov/", "Check your registration"),
     local: pageLink("community", "Community and local spending"),
   }[p];
-  $("page").innerHTML = `<p class="lead">${lists[p]} ${aside || ""}</p>
+  $("page").innerHTML = `<p class="lead">${lists[p]} ${aside || ""}</p>${p === "elections" ? reminderBox() : ""}
  ${official ? `<div class="note">Showing records for <b>${esc(official.n)}</b>. ${pageLink("official", "Back to dashboard", { id: scope })} ${pageLink(p, "Show everyone")}</div>` : ""}
  <div class="filters"><label class="field grow"><span>Search</span><input id="q" type="search" value="${esc(a("q"))}" placeholder="${placeholders[p]}" oninput="query()"></label>${filters}</div>
  <div id="hint"></div><div class="count"><b id="count" role="status"></b>${pageLink(p, "Clear all filters", {}, "")}</div><div id="results"></div><div id="next"></div>`;
@@ -731,7 +734,8 @@ function query() {
         (!y || (y === "2025–26" ? v.k === "2025-2026" || v.k === "119" : v.t.startsWith(y))) &&
         (!b || b === v.b || (b === "GA chambers" && v.b.startsWith("GA"))) &&
         (!scope || castBy(P[scope], v)) &&
-        (!kind || (kind === "final" ? isFinal(v) : kind === "key" ? isKey(v) : guide(v)[3] === "nominee")) &&
+        (!kind || (kind === "final" ? isFinal(v) : kind === "key" ? isKey(v) : kind === "spending" ? isSpending(v) : guide(v)[3] === "nominee")) &&
+        (!val("issue") || issuesOf(v).includes(val("issue"))) &&
         (!pos || (pos === "My choices" ? choice[v.id] : names[castBy(P[scope], v)] === pos)),
     );
     items = searchVotes(vs, raw);
@@ -768,7 +772,7 @@ function query() {
       .sort((m, n) => (route === "schools" ? m[0].localeCompare(n[0]) : route === "elections" ? 0 : route === "money" ? n[0] - m[0] || m[2].localeCompare(n[2]) : String(n[byDate]).localeCompare(String(m[byDate]))));
   }
   $("hint").innerHTML = hint;
-  remember({ q: raw, b, y, id: scope, p: party, k: kind, v: pos, s: val("stage"), t: val("topic"), r: val("race") });
+  remember({ q: raw, b, y, id: scope, p: party, k: kind, v: pos, s: val("stage"), t: val("topic"), r: val("race"), i: val("issue") });
   draw();
 }
 // An exact bill number wins. Otherwise every word must appear in the title or motion.
@@ -808,12 +812,12 @@ const billRow = (x) =>
   row(
     day(x[3]),
     x[0] + ": " + x[1],
-    `${tag(billStage(x))} Latest action: ${esc(x[2])}`,
+    `${tag(billStage(x))} ${billStage(x) === billStages[2] || billStage(x) === billStages[3] ? esc(billInfo(x[0])[1].replace(" · ", ". ")) + "." : "Latest action: " + esc(x[2])}${billInfo(x[0])[3] || billInfo(x[0])[4] ? `<details class="inline"><summary>What it would do</summary>${explain(x[0])}</details>` : ""}`,
     link(x[4], "Bill history") +
       link(x[6], "Full text") +
       pageLink("votes", "Floor votes", { q: x[0], b: "GA chambers", y: "2025–26" }) +
       (x[5].length
-        ? `<details class="inline"><summary>${plural(x[5].length, "sponsor")}</summary>${x[5].map((k) => (P[k] ? pageLink("official", P[k].n, { id: k }) : "ID " + esc(k))).join(" ")}</details>`
+        ? `<details class="inline"><summary>${plural(x[5].length, "sponsor")}</summary>${x[5].map((k) => (P[k] ? pageLink("official", P[k].n + (k === billInfo(x[0])[2] ? " (lead)" : ""), { id: k }) : "ID " + esc(k))).join(" ")}</details>`
         : ""),
   );
 const fecDay = (s) => (s ? day(s.replace(/^(\d\d)\/(\d\d)\/(\d{4})$/, "$3-$1-$2")) : "an unlisted date");
@@ -938,6 +942,7 @@ function motion(v) {
   return `<p class="muted">${day(v.t)} · ${esc(offices[v.b])} · Roll call ${esc(v.r)}</p><h2>${esc(billOf(v) ? billOf(v) + ": " : "")}${esc(voteTitle(v))}</h2>
  <p class="result"><b>${esc(outcome(v))}</b> ${esc(v.a)} yea, ${esc(v.z)} nay <span class="muted">in the full chamber</span></p>
  <div class="note"><b>${esc(g[1])}.</b> ${g[2]}${v.docs.length > 1 ? " This one vote covered all the measures listed below." : ""}<div class="muted">Official motion: ${esc(v.q || "not recorded")}</div></div>
+ ${v.k === "2025-2026" && v.docs.length === 1 && billInfo(billOf(v))[3] ? `<h3>What the bill would do</h3>${explain(billOf(v))}` : ""}
  ${canVote(v) ? `<h3>How Georgia’s members split</h3>${partySplit(v)}${yourVote(v)}` : note("The source may code named choices as yea or nay. Check the official record for the candidates.")}
  <h3>${v.docs.length > 1 ? "Measures in this vote" : "Documents"}</h3><div class="docs">${v.docs.map(([a, b, u]) => `<div>${esc([a, b].filter(Boolean).join(": ") || v.q)} ${link(u, "Read it")}</div>`).join("")}</div>
  <p>${link(v.u, "Official roll call")}</p>${cite(voteSource(v.k))}
@@ -980,7 +985,7 @@ function compare() {
     (shared.length
       ? `<p class="big-line"><b>${ratio(same, shared.length)}</b> They voted the same way on ${num(same)} of ${num(shared.length)} shared votes.</p>`
       : note("These two have no yea or nay votes in common. They may have served at different times or in different chambers.")) +
-    `<table class="cmp"><thead><tr><td></td>${a.map((p) => `<th scope="col">${esc(p.n)}</th>`).join("")}</tr></thead><tbody>${line("Votes cast", (p, x) => (x.counted ? `${ratio(x.cast, x.counted)}<small>${num(x.cast)} of ${num(x.counted)}</small>` : "No roll calls"))}${line("Voted with most of the other party", (p, x) => (x.across ? `${ratio(x.common, x.across)}<small>${num(x.common)} of ${num(x.across)}</small>` : "No comparison"))}${line("Years in these records", (p) => esc(span(p)))}</tbody></table>` +
+    `<table class="cmp"><thead><tr><td></td>${a.map((p) => `<th scope="col">${esc(p.n)}</th>`).join("")}</tr></thead><tbody>${line("Overall participation score", (p, x) => (x.counted ? `${x.score.toFixed(1)} / 100<small>${num(x.cast)} of ${num(x.counted)}</small>` : "No roll calls"))}${line("Voted with most of the other party", (p, x) => (x.across ? `${ratio(x.common, x.across)}<small>${num(x.common)} of ${num(x.across)}</small>` : "No comparison"))}${line("Years in these records", (p) => esc(span(p)))}</tbody></table>` +
     (shared.length
       ? `<h2>Where they differed</h2><div class="chips">${[
           ["final", `Final votes (${num(state.final.length)})`],
@@ -1067,27 +1072,32 @@ const special = {
     `<p class="lead">State campaign finance, personal financial disclosures and lobbying are kept in separate official databases. Search them by name.</p>${note("A donation, trade or committee seat alone does not prove a conflict of interest. We don’t score or accuse anyone.")}
  <section><h2>Georgia</h2><div class="links">${portals.state()}</div></section><section><h2>Congress</h2><div class="links">${portals.federal()}${pageLink("trades", "Stock trades in this site")}${pageLink("money", "Campaign money in this site")}</div></section>`,
   claims: () =>
-    `<p class="lead">Two office statements show how promise tracking could work. Both are the offices’ own claims. Neither has been independently checked, and we don’t calculate a promise score.</p><div class="rows">${Object.entries(
+    `<p class="lead">Two office statements show how promise tracking could work. Both are the offices’ own claims. Neither has been independently checked, and we don’t calculate a promise score.</p><h2>How a promise would be scored</h2><p>We would mark a promise kept, partly kept, broken or still open only with all three of these: the official’s own dated words, public evidence of what happened, and a review by people from more than one political viewpoint. The office would get a chance to respond. Until that exists, every official shows “Not available” instead of a number.</p><div class="rows">${Object.entries(
       statements,
     )
       .map(([k, s]) => `<h2>${pageLink("official", P[k].n, { id: k }, "")}</h2>${s}`)
       .join("")}</div>${note("To see whether someone’s position changed, search a topic in " + pageLink("votes", "Votes") + " and read the motions across years. Bills with similar titles can say different things.")}`,
   fix: () =>
-    `<p class="lead">Tell us what is wrong, which record it is on, and link to public evidence. Corrections are public on GitHub, so leave out personal information. You will review it before it is posted.</p><label class="field"><span>What needs correcting?</span><textarea id="issue" rows="6"></textarea></label><div class="tools">${btn("Continue on GitHub", `window.open('https://github.com/bmanwithab/Political_Accountability/issues/new?title=Record+correction&body='+encodeURIComponent(val('issue')),'_blank','noopener')`, "primary")}${btn("Save a copy", `download('correction.txt',val('issue'),'text/plain')`)}</div>`,
+    `<p class="lead">Tell us what is wrong, which record it is on, and link to public evidence. Corrections are public on GitHub, so leave out personal information. You will review it before it is posted.</p><label class="field"><span>What needs correcting?</span><textarea id="issue" rows="6"></textarea></label><div class="tools">${btn("Continue on GitHub", `window.open('https://github.com/bmanwithab/Political_Accountability/issues/new?title=Record+correction&body='+encodeURIComponent(val('issue')),'_blank','noopener')`, "primary")}${btn("Save a copy", `download('correction.txt',val('issue'),'text/plain')`)}</div><section><h2>Corrections made</h2><div class="rows">${corrections.map(([d, t, s]) => row(day(d), t, esc(s))).join("")}</div></section>`,
   sources: () => `<div class="prose"><p class="lead">Snapshot dated December 27, 2026, covering 2017 to 2026. Each source has its own cutoff.</p>
  <h2>How we keep it fair</h2><p>Every official gets the same page order, formulas, labels and colors, whatever their party. A section appears whenever we hold records for it. Parties appear in alphabetical order. Lists of officials are alphabetical by displayed name. We infer nothing about anyone’s race, motives or district opinion.</p>
  <h2>How we count</h2>
- <h3>Votes cast</h3><p>Yea and nay votes divided by all eligible votes, which are yea, nay, present and not voting. Excused, missing, paired and announced votes and elections of a speaker are left out. It measures voting activity. It says nothing about attendance, effectiveness or integrity.</p>
+ <h3>Overall participation score</h3><p>Out of 100. Yea and nay votes divided by all eligible votes, which are yea, nay, present and not voting. Excused, missing, paired and announced votes and elections of a speaker are left out. It measures voting activity. It says nothing about effectiveness or integrity. Promises, money and issues stay as separate rows on the scorecard, because blending them would mean choosing whose priorities count more.</p>
  <h3>Typical member</h3><p>The median among current members of the same chamber who have at least 100 eligible votes. Members served for different periods, so treat it as context.</p>
  <h3>Voting with the other party</h3><p>How often a member’s vote matched most of the other party’s voting Georgia members in that chamber. Votes where the other party tied or had no one voting are left out. Party comes from the roster for that session. When a member voted in a session but is missing from its roster, we use their previous listing in that chamber.</p>
  <h3>Key votes</h3><p>Final votes on bills and resolutions decided 60 to 40 or closer, newest first. Amendments, nominations, debate rules and other procedural steps are left out. The rule reads the motion’s wording, so it can miss unusual ones. It does not judge which issues matter.</p>
+ <h3>Issues</h3><p>Matched by words in a measure’s official title. Nominations and votes covering four or more measures are left out. A vote can count under several issues.</p>
+ <h3>Voted both ways on one bill</h3><p>Measures where a member voted both yea and nay on final votes in the same chamber and session. The text is often amended or replaced between votes.</p>
+ <h3>Spending supported</h3><p>Yea votes among a member’s final yea or nay votes on measures titled as appropriations.</p>
+ <h3>Bills introduced</h3><p>Only the lead sponsor is credited. A bill counts as law when the governor signed it, or when Congress.gov says it became public law.</p>
+ <h3>Plain-English summaries</h3><p>AI wrote the summaries of ${num(Object.values(R.bills).filter((b) => b[4]).length)} Georgia measures that had close final votes, using only the official title and abstract. They are labeled. Other bills show the official summary, which our source cuts at 500 characters.</p>
  <h3>Common ground</h3><p>Most voting Democrats and most voting Republicans from Georgia chose the same side. Opposite sides means their majorities differed. ${pageLink("unity", "Full method")}</p>
  <h2>What is included</h2>
- <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills and sponsorships cover the 2025–26 regular session only.</p>
- <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state.</p>
+ <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills, sponsors and vetoes cover the 2025–26 regular session only.</p>
+ <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>
  <p><b>Officials.</b> Party and district on a dashboard reflect the latest listing. Votes use the matching session. ZIP matches use 2023 district maps. Five people who moved from the legislature to another office have both records joined by hand. Other listings that share a name are kept apart.</p>
  <p><b>Money.</b> FEC summaries span five cycles and link to officials by FEC ID only. Several campaign records for one person are shown separately, because money moved between them would be counted twice. Stock trades cover five filers. Georgia donations, lobbying and personal finances are only in the ${pageLink("ethics", "official databases")}.</p>
- <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. There is no full record of attendance, promises or conflicts of interest here.</p>
+ <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. We hold no named donors, lobbying links, scored promises or verified public opinion.</p>
  <h2>Where the records come from</h2><p>VoteGA.org, adapted, filtered, joined and compressed under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Its sources include the Georgia General Assembly, Secretary of State, Governor, local offices, Clerk of the House, Senate, Congress.gov and Kadoa. ZIP data uses Georgia reapportionment plans, Census blocks, HUD–USPS and USPS. Portrait credits appear on dashboards. Media rights stay with their owners.</p>
  <p>Lewis, Jeffrey B., Keith Poole, Howard Rosenthal, Adam Boche, Aaron Rudkin, and Luke Sonnet (2026). ${link("https://voteview.com/", "Voteview: Congressional Roll-Call Votes Database")}. Campaign totals come from the Federal Election Commission.</p>
  <div class="links">${link("https://www.votega.org/", "VoteGA")}${link("https://www.legis.ga.gov/", "Georgia General Assembly")}${link("https://gov.georgia.gov/", "Governor’s office")}${link("https://sos.ga.gov/elections-division", "Georgia elections")}${link("https://clerk.house.gov/Votes", "U.S. House votes")}${link("https://www.senate.gov/legislative/votes_new.htm", "U.S. Senate votes")}${link("https://bioguide.congress.gov/", "Congressional biographies")}${link("https://voteview.com/articles/data_help_votes", "Vote codes")}${link("https://www.fec.gov/campaign-finance-data/all-candidates-file-description/", "FEC field guide")}${link("https://www.congress.gov/help/legislative-glossary", "Congress glossary")}${pageLink("fix", "Report a correction")}</div></div>`,
@@ -1124,6 +1134,8 @@ function prepare() {
   all = Object.values(P).sort(alpha);
   V = Object.fromEntries(D.votes.map((v) => [v.id, v]));
 }
+const unpack = (bytes) =>
+  new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
 async function start() {
   finder($("topfind"));
   loadPrefs();
@@ -1132,9 +1144,8 @@ async function start() {
       throw new Error("This browser is too old to open the records. Update it, or try a current Chrome, Edge, Firefox or Safari.");
     const bytes = Uint8Array.from(atob(chunks.join("")), (x) => x.charCodeAt(0));
     chunks.length = 0;
-    const data = await new Response(
-      new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
-    ).json();
+    const data = await unpack(bytes);
+    R = await unpack(Uint8Array.from(atob(recordChunk), (x) => x.charCodeAt(0)));
     D = data;
     P = D.people;
     prepare();

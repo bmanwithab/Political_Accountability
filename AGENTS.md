@@ -21,6 +21,9 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | index.html and style.css | Page shell, navigation, script order and responsive layout |
 | app.js | Snapshot loading, hash routes, search, votes, comparisons, sources and browser preferences |
 | dashboard.js | Per-official dashboard sections, score formulas and chamber medians |
+| scorecard.js | Scorecard rows, issue matching, spending votes, election reminder and corrections log |
+| records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
+| tools/explanations.json | Labeled AI summaries of Georgia measures |
 | unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
 | part*.js | Generated compressed snapshot. Load in numeric order. Never hand-edit individual records here |
 | communities.js | Separate generated Census estimates and margins of error |
@@ -115,3 +118,7 @@ This is a backlog. Work on the requested item and keep unrelated changes separat
 5. **Participation and expansion.** Keep Georgia as the pilot. Before collecting constituent responses, design consent, privacy, identity and district verification, abuse controls, retention and sampling disclosures. Add a backend only when shared state is required.
 
 For handoff, report the branch and commit, changes, checks run, gaps and deployment status. Never claim an untested build or deployment succeeded.
+- Run `python tools/records.py CACHE_DIR` to rebuild records.js. Its inputs are listed at the top of the script.
+- Scorecard rows are identical for every official. Never blend rows into one grade, and never mark a promise kept or broken without a dated quote, public evidence and a reviewed method.
+- Write explanations in tools/explanations.json only from the official title and abstract. Describe what the measure does. Do not argue for or against it.
+- Add every data fix to `corrections` in scorecard.js.

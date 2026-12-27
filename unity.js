@@ -118,7 +118,7 @@ function votingPartners(p, rows, mode = "") {
 function unityPage() {
   const ch = args.get("b");
   return `<p class="lead">See when most Georgia Democrats and most Georgia Republicans voted the same way, when they split, and who votes together most.</p>
- <div class="filters">${pick("ch", "Chamber", ["GA House", "GA Senate", "US House", "US Senate"].map((b) => [b, offices[b]]), ch, "scope='';refreshUnity()")}${pick("uy", "Year", [["", "All years"], ...years], args.get("y"), "refreshUnity()")}<label class="field grow"><span>Topic or bill</span><input type="search" id="keyword" value="${esc(args.get("q") || "")}" placeholder="For example, education" oninput="refreshUnity()"></label></div>
+ <div class="filters">${pick("ch", "Chamber", ["GA House", "GA Senate", "US House", "US Senate"].map((b) => [b, offices[b]]), ch, "scope='';refreshUnity()")}${pick("uy", "Year", [["", "All years"], ...years], args.get("y"), "refreshUnity()")}<label class="field grow"><span>Topic or bill</span><input type="search" id="keyword" value="${esc(args.get("q") || "")}" placeholder="For example, education" oninput="refreshUnity()"></label>${issuePick("ui", args.get("i"), "refreshUnity()")}</div>
  <p id="coverage" class="muted" role="status"></p>
  <div id="summary"></div>
  <details><summary>How we measure agreement</summary>
@@ -126,6 +126,7 @@ function unityPage() {
  <p>Same side means a strict majority of voting Democrats and a strict majority of voting Republicans chose the same answer, including shared opposition. Opposite sides means their majorities differed. When a party ties, the vote counts in the total but in neither group. Party comes from that session’s roster, so a switch within a session may be missed.</p>
  <p>Everyone agreed covers all eligible votes, including independents, and can overlap with same side. Missing votes never count as opposition. Small groups can move these rates sharply. Voting alike does not show coordination, motive or intent.</p>
  ${cite("Georgia General Assembly via VoteGA. UCLA Voteview for Congress 2017–24. VoteGA for Congress 2025–26")}</details>
+ <section><h2>Where they agree, issue by issue</h2><p class="muted">Share of votes where most Democrats and most Republicans took the same side. Select an issue to filter this page.</p><div id="byissue"></div><p class="muted">Issues come from words in official titles. Small counts can swing sharply.</p></section>
  <section><h2>Same side, year by year</h2><p class="muted">Select a year to filter this page.</p><div id="trend"></div></section>
  <section><h2>Who votes together</h2><p class="muted">Choose an official to see who matched their votes most often. Pairs need at least 10 shared votes.</p>
  <div class="filters">${pick("focusMember", "Official", [["", "Choose a name"]], "", "renderPartners()")}${pick("partnerMode", "Compare with", [["", "Everyone"], ["across", "The other party"], ["same", "Their own party"]], "", "renderPartners()")}</div><div id="partners"></div></section>
@@ -136,7 +137,19 @@ function refreshUnity() {
     yr = val("uy"),
     raw = val("keyword"),
     match = new Set(searchVotes(chamberRecords(ch).map((x) => x.v), raw)),
-    rows = raw ? chamberRecords(ch).filter((x) => match.has(x.v)) : chamberRecords(ch);
+    issue = val("ui"),
+    found = raw ? chamberRecords(ch).filter((x) => match.has(x.v)) : chamberRecords(ch),
+    rows = issue ? found.filter((x) => issuesOf(x.v).includes(issue)) : found;
+  $("byissue").innerHTML =
+    issues
+      .map(([k, label]) => {
+        const t = found.filter((x) => x.both && x.v.t.startsWith(yr) && issuesOf(x.v).includes(k));
+        return [k, label, t.length, t.filter((x) => x.same).length];
+      })
+      .filter((x) => x[2])
+      .sort((x, y) => y[3] / y[2] - x[3] / x[2] || x[1].localeCompare(y[1]))
+      .map(([k, label, n, same]) => `<button type="button" class="barrow topic ${issue === k ? "on" : ""}" aria-pressed="${issue === k}" onclick="$('ui').value='${issue === k ? "" : k}';refreshUnity()"><b>${label}</b><span class="line"><i style="width:${(100 * same) / n}%"></i></span><span>${ratio(same, n)}</span><small>${num(same)} of ${num(n)}</small></button>`)
+      .join("") || note("No issue votes with both parties under these filters.");
   analyticalRows = rows.filter((x) => x.v.t.startsWith(yr));
   const a = analyticalRows,
     b = a.filter((x) => x.both),
@@ -174,7 +187,7 @@ function refreshUnity() {
           `<option value="${p.id}" ${p.id === prev ? "selected" : ""}>${esc(p.n)}</option>`,
       )
       .join("");
-  remember({ q: raw.trim(), b: ch, y: yr, id: scope });
+  remember({ q: raw.trim(), b: ch, y: yr, id: scope, i: issue });
   renderPartners();
   viewGroup(b.length ? "same" : "all");
 }

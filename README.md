@@ -15,6 +15,12 @@ A rebuilt interface for public use. The data snapshot and the participation form
 - Every official has one page with everything on it, in a fixed order: key facts, votes, voting patterns, bills, executive orders or local records, money, the 2026 result for the seat, then background and sources. A section appears when there are records for it.
 - **Key votes** are final votes on bills and resolutions decided 60 to 40 or closer, newest first. The rule is the same for everyone and lives in `isKey` in app.js. It reads the wording of the motion, so unusual motions can be missed.
 - **Typical member** is the median among current members of the chamber with at least 100 eligible votes.
+- **Scorecard**: every dashboard opens with the same 12 rows, from participation to promises. A missing record says so and why. Rows live in `scorecard` in scorecard.js.
+- **Issues** are matched from words in official titles and filter votes on dashboards, the vote list and Common ground.
+- **Voted both ways on one bill** lists measures where a member voted both ways on final votes in one session. **Spending** counts yea votes on final appropriations votes.
+- records.js adds final outcomes and lead sponsors for 2025–26 Georgia measures, bills introduced in the 119th Congress through November 25, 2026, 723 signatures, 19 vetoes with the governor’s reasons, and office contacts.
+- AI-written summaries of 65 Georgia measures with close votes are in tools/explanations.json. They use only the official title and abstract and are labeled wherever they appear.
+- The election page makes a calendar reminder in the browser. Report a correction lists the corrections already made.
 - Search accepts names in any order, ballot names such as Buddy Carter, places, ZIP and ZIP+4. ZIP results list the most likely district first with its share of the ZIP.
 - Yea is always pine and nay is always gold. Parties are listed alphabetically and never color-coded.
 - Filters are kept in the address, and Back returns to the same list and closes an open roll call.
@@ -24,6 +30,7 @@ Data handling fixed in this release:
 - David Scott and Marjorie Taylor Greene voted in 2025–26 but are missing from the source’s roster for it, so their votes were left out of party majorities. Their previous seat and party are now carried forward and labeled. U.S. House party comparisons for 2025–26 change slightly.
 - A suspended state representative was hidden from ZIP results. They now appear, marked as suspended.
 - Five officials with a second record from earlier legislative service are joined by hand in `earlierRecord`. Never extend that list by matching names alone.
+- Georgia bills that died when the session ended were shown as pending or passed. They now show their final outcome.
 - FEC records for the same person and cycle are listed separately, because adding them counted transfers twice.
 
 ## Release 0.2.0
@@ -41,7 +48,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, records.js, scorecard.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 

@@ -752,6 +752,14 @@ i.tie {
 .barrow.on {
   background: var(--wash);
 }
+.barrow.issue,
+.barrow.topic {
+  grid-template-columns: 220px minmax(0, 1fr) 150px;
+  padding-inline: 0;
+}
+.barrow.topic {
+  grid-template-columns: 220px minmax(0, 1fr) 60px 110px;
+}
 .barrow.still {
   grid-template-columns: 260px minmax(0, 1fr) 190px;
   padding-inline: 0;
@@ -909,6 +917,61 @@ main .wrap > .glance {
 .fact .typical {
   color: var(--ink);
   margin-top: 4px;
+}
+.fact strong i {
+  font-style: normal;
+  font-size: 18px;
+  font-weight: 620;
+  letter-spacing: 0;
+  color: var(--soft);
+}
+.score {
+  margin: 0;
+}
+.score > div {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 2px 24px;
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+}
+.score dt {
+  font-weight: 620;
+  line-height: 1.35;
+  padding-top: 3px;
+}
+.score dd {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 2px 24px;
+}
+.score b {
+  font-size: 21px;
+  line-height: 1.3;
+}
+.score span {
+  color: var(--soft);
+  font-size: 15px;
+}
+.score .link {
+  font-size: 15px;
+}
+.score .off b {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--soft);
+}
+h4 {
+  margin: 0 0 6px;
+}
+.list {
+  margin: 0;
+  padding-left: 20px;
+}
+.links + .citation,
+.rows + .citation {
+  margin-top: 12px;
 }
 details {
   border-top: 1px solid var(--line);
@@ -1328,8 +1391,22 @@ footer .muted a {
     grid-template-columns: 44px minmax(0, 1fr) 56px;
     padding-inline: 0;
   }
-  .barrow:not(.still) small {
+  .barrow:not(.still, .issue) small {
     display: none;
+  }
+  .barrow.issue,
+  .barrow.topic {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 8px;
+  }
+  .barrow.issue .stack,
+  .barrow.topic .line {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .score > div,
+  .score dd {
+    grid-template-columns: minmax(0, 1fr);
   }
   .barrow.still {
     grid-template-columns: minmax(0, 1fr) auto;

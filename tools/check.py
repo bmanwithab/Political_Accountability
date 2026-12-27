@@ -31,6 +31,20 @@ assert d["zip"]["30230"]["usHouse"][0]["district"] == 3
 assert len(d["school"]) == 180
 print({k: len(v) for k, v in d.items()})
 
+r = json.loads(
+    gzip.decompress(
+        base64.b64decode((root / "records.js").read_text().split('"')[1], validate=True)
+    )
+)
+assert {b[0] for b in d["bills"]} == set(r["bills"])
+assert set(r["congress"]) | set(r["contact"]) <= set(p)
+kinds = [b[0] for b in r["bills"].values()]
+assert kinds.count("signed") == r["governor"]["signed"] == 723
+assert kinds.count("vetoed") == len(r["governor"]["vetoes"]) == 19
+assert all(v[3] and v[4].startswith("https://gov.georgia.gov/") for v in r["governor"]["vetoes"])
+explained = json.loads((root / "tools/explanations.json").read_text())
+assert explained == {k: b[4] for k, b in r["bills"].items() if b[4]}
+
 # A rebuild must replace only the part scripts and leave the app scripts alone.
 source = (root / "tools/build.py").read_text()
 body = source[source.index("def refresh_part_scripts") : source.index("page.write_text")]

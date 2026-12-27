@@ -9,12 +9,13 @@ function votesOf(p) {
 }
 // Counts recorded votes only. See AGENTS.md before changing any formula here.
 function dashboardMetrics(p, rows) {
-  const m = { counted: 0, cast: 0, across: 0, common: 0, own: 0, loyal: 0, excused: 0 };
+  const m = { counted: 0, cast: 0, across: 0, common: 0, own: 0, loyal: 0, excused: 0, missed: 0 };
   for (const v of rows) {
     const vote = castBy(p, v);
     if (vote === "E") m.excused++;
     if (!canVote(v) || !["Y", "N", "X", "P"].includes(vote)) continue;
     m.counted++;
+    if (vote === "X") m.missed++;
     if (!binary(vote)) continue;
     m.cast++;
     const x = rowOf(v),
@@ -112,6 +113,7 @@ const lens = {
     (p, v) => partyGap(p, v, false),
   ],
   missed: ["Did not vote", (p, v) => ["X", "P", "E"].includes(castBy(p, v))],
+  spending: ["Spending bills", (p, v) => isSpending(v)],
   all: ["Every vote", () => true],
 };
 // Own: voted against most of their party. Other: joined the other party when the parties split.
@@ -136,7 +138,10 @@ function dashboard(p) {
     fed = p.b.startsWith("US"),
     local = p.b === "Local",
     bills = D.bills.filter((x) => x[5].includes(id)),
-    laws = bills.filter((b) => isBill(b) && billStage(b) === billStages[0]).length,
+    congress = R.congress[id],
+    own = fed ? congress?.own || [] : bills.filter((b) => isBill(b) && billInfo(b[0])[2] === id),
+    laws = own.filter((b) => (fed ? b[6] : billStage(b) === billStages[0])).length,
+    changed = changedVotes(p),
     money = D.money.filter((x) => x[8] === id).sort((a, b) => b[0] - a[0] || b[4] - a[4]),
     trades = D.trades.filter((x) => x[1] === id),
     races = contestsFor(p),
@@ -151,13 +156,13 @@ function dashboard(p) {
   if (vs.length) {
     facts.push(
       fact(
-        "Votes cast",
-        m.score === null ? "N/A" : m.score.toFixed(1) + "%",
+        "Overall participation score",
+        m.score === null ? "N/A" : `${m.score.toFixed(1)}<i> / 100</i>`,
         m.counted
-          ? `${num(m.cast)} of ${num(m.counted)} eligible votes${asOf}`
+          ? `Voted on ${num(m.cast)} of ${num(m.counted)} eligible votes${asOf}`
           : "No eligible votes",
         m.counted && norms.cast != null && current(p)
-          ? `Typical ${chamber} member: ${norms.cast.toFixed(1)}%`
+          ? `Typical ${chamber} member: ${norms.cast.toFixed(1)}`
           : m.counted && m.counted < 100
             ? "Small number of votes"
             : "",
@@ -176,13 +181,18 @@ function dashboard(p) {
       ),
     );
   }
-  if (bills.length)
+  if (own.length || bills.length)
     facts.push(
       fact(
-        "Bills sponsored, 2025–26",
-        num(bills.filter(isBill).length),
-        `${num(laws)} signed by the governor. Includes co-sponsored bills.`,
+        "Bills introduced, 2025–26",
+        num(own.length),
+        `As lead sponsor. ${num(laws)} became law.`,
       ),
+    );
+  if (id === "ga-governor")
+    facts.push(
+      fact("Bills signed, 2025–26", num(R.governor.signed), "Includes some resolutions"),
+      fact("Bills vetoed, 2025–26", num(R.governor.vetoes.length), "Each with the governor’s reason"),
     );
   if (orders.length)
     facts.push(
@@ -213,6 +223,7 @@ function dashboard(p) {
 
   const parts = [];
   const add = (key, title, html) => parts.push([key, title, html]);
+  add("score", "Scorecard", scorecard(p, { vs, m, bills: fed ? [] : bills.filter(isBill), own, laws, money, trades, changed }));
   if (vs.length) {
     const first = vs.some(isKey) ? "key" : vs.some(isFinal) && !vs.every(isFinal) ? "final" : "all";
     state.lens = first;
@@ -224,7 +235,7 @@ function dashboard(p) {
         .filter((x) => x[2] && !(x[0] === "final" && x[2] === vs.length))
         .map(([k, label, n]) => btn(`${label} (${num(n)})`, `setLens('${k}')`, k === first ? "active" : "", `data-k="${k}"`))
         .join("")}</div>
- <div class="filters"><label class="field grow"><span>Search their votes</span><input id="vq" type="search" placeholder="Topic or bill number" oninput="drawVotes(6)"></label>${pick("vy", "Year", [["", "All years"], ...years.filter((y) => vs.some((v) => v.t.startsWith(y)))], "", "drawVotes(6)")}</div><p id="lensnote" class="muted" role="status"></p><div id="theirvotes"></div>`,
+ <div class="filters"><label class="field grow"><span>Search their votes</span><input id="vq" type="search" placeholder="Topic or bill number" oninput="drawVotes(6)"></label>${pick("vy", "Year", [["", "All years"], ...years.filter((y) => vs.some((v) => v.t.startsWith(y)))], "", "drawVotes(6)")}${issuePick("vi", "", "drawVotes(6)")}</div><p id="lensnote" class="muted" role="status"></p><div id="theirvotes"></div>${cite([...new Set(vs.map((v) => (v.b.startsWith("GA") ? "Georgia General Assembly via VoteGA" : +v.k > 118 ? "House Clerk and U.S. Senate via VoteGA" : "UCLA Voteview")))].join(". "))}`,
     );
     const mine = agreement(p),
       rows = vs.filter(canVote).map(rowOf);
@@ -235,7 +246,7 @@ function dashboard(p) {
     add(
       "patterns",
       "Voting patterns",
-      `<h3>Votes by year</h3>${legend([["Y", "Yea"], ["N", "Nay"], ["O", "Did not vote, present or excused"]])}${years
+      `${issueRows(p, vs)}${changedList(p, changed)}<h3>Votes by year</h3>${legend([["Y", "Yea"], ["N", "Nay"], ["O", "Did not vote, present or excused"]])}${years
         .slice()
         .reverse()
         .map((y) => {
@@ -257,18 +268,32 @@ function dashboard(p) {
     const count = (s) => bills.filter((b) => isBill(b) && billStage(b) === s).length;
     add(
       "bills",
-      "Bills sponsored",
-      `<p class="lead">Georgia’s 2025–26 regular session. Our source lists sponsors and co-sponsors together.</p><div class="chips" id="billset">${[
-        ["bill", "Bills", bills.filter(isBill).length],
-        [billStages[0], "Signed by governor", count(billStages[0])],
-        [billStages[1], "Passed a chamber", count(billStages[1])],
+      "Bills",
+      `<p class="lead">Georgia’s 2025–26 regular session. The lead sponsor introduced the bill. Others signed on.</p><div class="chips" id="billset">${[
+        ["own", "Lead sponsor", own.length],
+        ["bill", "All bills signed on to", bills.filter(isBill).length],
+        ...billStages.slice(0, 3).map((s) => [s, s, count(s)]),
         ["res", "Resolutions", bills.filter((b) => !isBill(b)).length],
       ]
         .filter((x) => x[2])
         .map(([k, l, n], i) => btn(`${l} (${num(n)})`, `drawBills('${k}',5)`, i ? "" : "active", `data-k="${k}"`))
-        .join("")}</div><div id="theirbills" class="rows"></div>`,
+        .join("")}</div><div id="theirbills" class="rows"></div>${cite("Georgia General Assembly via VoteGA")}`,
     );
   }
+  if (congress) {
+    const law = own.filter((b) => b[6]);
+    add(
+      "bills",
+      "Bills",
+      `<p class="lead">Introduced in Congress as lead sponsor, January 2025 to November 25, 2026. They also co-sponsored ${plural(congress.co, "bill or resolution", "bills and resolutions")}, ${num(congress.colaw)} of which became law.</p>${law.length ? `<h3>Became law</h3><div class="rows">${law.map(congressRow).join("")}</div>` : `<p>None they introduced became law in their own right in this period. A bill’s contents can still become law inside a larger one.</p>`}<h3>Latest introduced</h3><div class="rows">${own.slice(0, 5).map(congressRow).join("")}</div>${own.length > 5 ? `<details><summary>Earlier bills (${own.length - 5})</summary><div class="rows">${own.slice(5).map(congressRow).join("")}</div></details>` : ""}${cite("Congress.gov via VoteGA")}`,
+    );
+  }
+  if (id === "ga-governor")
+    add(
+      "bills",
+      "Bills signed and vetoed",
+      `<p class="lead">${num(R.governor.signed)} bills and resolutions signed and ${num(R.governor.vetoes.length)} vetoed from the 2025–26 regular session.</p><h3>Vetoed</h3><div class="rows">${R.governor.vetoes.slice(0, 5).map(vetoRow).join("")}</div><details><summary>More vetoes (${R.governor.vetoes.length - 5})</summary><div class="rows">${R.governor.vetoes.slice(5).map(vetoRow).join("")}</div></details>${pageLink("bills", "All signed bills", { s: billStages[0] }, "more")}${cite("Governor’s office and Georgia General Assembly via VoteGA")}`,
+    );
   if (orders.length)
     add(
       "orders",
@@ -278,7 +303,7 @@ function dashboard(p) {
           .sort((a, b) => b[1] - a[1])
           .map(([k, n]) => [k, n, num(n)]),
         orders.length,
-      )}<h3>Latest</h3><div class="rows">${orders.slice(0, 5).map(orderRow).join("")}</div>${pageLink("orders", "Search all orders", {}, "more")}`,
+      )}<h3>Latest</h3><div class="rows">${orders.slice(0, 5).map(orderRow).join("")}</div>${pageLink("orders", "Search all orders", {}, "more")}${cite("Governor’s office via VoteGA")}`,
     );
   if (local)
     add(
@@ -292,7 +317,7 @@ function dashboard(p) {
     "Money",
     `<h3>Campaign money</h3>${
       money.length
-        ? `<div class="rows">${money.slice(0, 3).map(moneyRow).join("")}</div>${money.length > 3 ? `<details><summary>Earlier cycles (${money.length - 3})</summary><div class="rows">${money.slice(3).map(moneyRow).join("")}</div></details>` : ""}${new Set(money.map((x) => x[0])).size < money.length ? `<p class="muted">Campaign records in the same cycle are shown separately because money moved between them would be counted twice.</p>` : ""}`
+        ? `<p>FEC summaries give totals, not donor names. Open the FEC report for named contributors and committees.</p><div class="rows">${money.slice(0, 3).map(moneyRow).join("")}</div>${money.length > 3 ? `<details><summary>Earlier cycles (${money.length - 3})</summary><div class="rows">${money.slice(3).map(moneyRow).join("")}</div></details>` : ""}${new Set(money.map((x) => x[0])).size < money.length ? `<p class="muted">Campaign records in the same cycle are shown separately because money moved between them would be counted twice.</p>` : ""}${cite("Federal Election Commission")}`
         : fed
           ? `<p>We couldn’t match this person to a federal campaign record by ID, so we don’t show totals.</p><div class="links">${pageLink("money", "Search candidates named " + lastName(p), { q: lastName(p) })}</div>`
           : `<p>Georgia keeps state and local campaign reports in its own database. They are not in this snapshot.</p><div class="links">${link("https://media.ethics.ga.gov/Search/Campaign/Campaign_ByName.aspx", "Search Georgia campaign reports")}</div>`
@@ -301,27 +326,28 @@ function dashboard(p) {
    fed
      ? `<h3>Stock trades</h3>${
          trades.length
-           ? `<p>${plural(trades.length, "reported transaction")}, ${num(trades.filter((t) => t[4] === "Purchase").length)} of them purchases. Trades may belong to a spouse or child. A report alone is not evidence of misconduct.</p><div class="rows">${trades.slice(0, 5).map(tradeRow).join("")}</div>${pageLink("trades", `All ${num(trades.length)} transactions`, { id }, "more")}`
+           ? `<p>${plural(trades.length, "reported transaction")}, ${num(trades.filter((t) => t[4] === "Purchase").length)} of them purchases. Trades may belong to a spouse or child. A report alone is not evidence of misconduct.</p><div class="rows">${trades.slice(0, 5).map(tradeRow).join("")}</div>${pageLink("trades", `All ${num(trades.length)} transactions`, { id }, "more")}${cite("Congressional filings collected by Kadoa, via VoteGA")}`
            : `<p>${id === "M001218" ? "Our source could not retrieve this member’s reports." : "None in our source, which covers only five Georgia members."} That does not mean there were no trades.</p>`
        }`
      : ""
  }
+ ${conflicts(p, trades)}
  <h3>Disclosures and lobbying</h3><p>Personal finances and lobbying are in official databases. Search by name.</p><div class="links">${fed ? portals.federal() : portals.state()}</div>`,
   );
   if (races.length)
     add(
       "election",
       "2026 election for this seat",
-      `<p class="lead">Who won the seat for the next term. The person shown on this page holds it as of December 2026.</p><div class="contests">${races.slice().reverse().map(contest).join("")}</div>`,
+      `<p class="lead">Who won the seat for the next term. The person shown on this page holds it as of December 2026.</p><div class="contests">${races.slice().reverse().map(contest).join("")}</div>${cite("Georgia Secretary of State via VoteGA")}`,
     );
-  add("background", "Background", background(p, prior, later, vs));
+  add("background", "Background and contact", background(p, prior, later, vs));
 
   return `<section class="banner"><div class="wrap"><div class="crumb">${pageLink("people", "All officials", {}, "")}</div><div class="identity">${photo(p, true)}<div><h1>${esc(p.n)}</h1><p class="office">${esc(seat(p))}</p><p>${esc(p.p || "Party not listed")}${status(p) ? ` · ${esc(status(p))}` : ""}</p></div></div>
  <div class="tools">${btn(saved ? "Saved" : "Save", `toggle('${id}','star')`, saved ? "active" : "", `aria-pressed="${saved}"`)}${vs.length && officeOrder.indexOf(p.b) < 4 ? pageLink("compare", "Compare", { id }, "button") : ""}${btn("Share", "share(this)")}${p.u ? link(p.u, "Official website") : ""}</div></div></section>
  ${later ? `<div class="wrap">${note(`Now ${esc(seat(later))}. ${pageLink("official", "Open the current dashboard", { id: later.id })}`)}</div>` : ""}
  ${p.s === "Suspended" ? `<div class="wrap">${note("Our source lists this official as suspended from office. Check the official website for their current status.")}</div>` : ""}
  <div class="wrap"><section class="glance" aria-label="At a glance">${facts.length ? `<div class="factsheet">${facts.slice(0, 4).join("")}</div>` : note("This snapshot has no votes, bills or campaign totals for this office. The links below lead to the official records.")}
- ${vs.length ? `<details><summary>How these numbers work</summary><p><b>Votes cast</b> is yea and nay votes divided by all eligible votes (yea, nay, present and not voting), rounded to one decimal. Excused, missing, paired and announced votes and speaker elections are left out${m.excused ? `, including ${plural(m.excused, "excused vote")} here` : ""}. It measures voting activity, not attendance, effectiveness or integrity.</p><p><b>Voted with most of the other party</b> counts votes that matched the majority of the other party’s voting Georgia members in the same chamber. Many votes are routine and draw broad support from everyone.</p><p><b>Typical member</b> is the median among current members of the chamber with at least 100 eligible votes. Members served for different periods.</p>${pageLink("sources", "Sources and limits")}</details>` : ""}</section></div>
+ ${vs.length ? `<details><summary>How these numbers work</summary><p><b>Overall participation score</b> is yea and nay votes divided by all eligible votes (yea, nay, present and not voting), out of 100. Excused, missing, paired and announced votes and speaker elections are left out${m.excused ? `, including ${plural(m.excused, "excused vote")} here` : ""}. It measures voting activity only. We don’t blend in promises, money or issues, because any weighting would favor someone’s politics.</p><p><b>Voted with most of the other party</b> counts votes that matched the majority of the other party’s voting Georgia members in the same chamber. Many votes are routine and draw broad support from everyone.</p><p><b>Typical member</b> is the median among current members of the chamber with at least 100 eligible votes. Members served for different periods.</p>${pageLink("sources", "Sources and limits")}</details>` : ""}</section></div>
  <div class="wrap dash"><nav class="side" aria-label="On this page">${parts.map(([k, t], i) => `<button type="button" onclick="jumpTo('${k}')" data-k="${k}" ${i ? "" : 'aria-current="true"'}>${t}</button>`).join("")}</nav><div class="sections">${parts.map(([k, t, html]) => `<section id="s-${k}" data-k="${k}"><h2 tabindex="-1">${t}</h2>${html}</section>`).join("")}</div></div>`;
 }
 const lastName = (p) =>
@@ -345,7 +371,9 @@ function background(p, prior, later, vs) {
   const credit = (D.pics[p.id] && p.credit ? p.credit : "")
     .replace(/<[^>]*>/g, "")
     .trim();
-  return `${p.formal ? `<p>Listed in official records as ${esc(p.formal)}.</p>` : ""}${p.c.length ? `<h3>Committees</h3><ul class="plain">${p.c.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+  const [phone, address, email] = R.contact[p.id] || [];
+  return `<h3>Contact</h3>${phone || address || email ? `<p>${[phone && `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>`, email && `<a href="mailto:${esc(email)}">${esc(email)}</a>`, esc(address)].filter(Boolean).join("<br>")}</p>` : `<p>${p.u ? "Use the official website below." : "No contact details in our sources."}</p>`}
+ ${p.formal ? `<p>Listed in official records as ${esc(p.formal)}.</p>` : ""}${p.c.length ? `<h3>Committees</h3><ul class="plain">${p.c.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
  ${cards ? `<h3>Offices held since 2017</h3><p class="muted">One entry per legislative session. Service may cover only part of it.</p>${cards}` : ""}
  ${statements[p.id] ? `<h3>Statements on promises</h3><p class="muted">The office’s own claim. It has not been independently checked.</p><div class="rows">${statements[p.id]}</div>` : ""}
  <h3>Sources</h3><div class="links">${link(p.u, "Official website")}${p.b.startsWith("US") ? link("https://bioguide.congress.gov/search/bio/" + p.id, "Congressional biography") : ""}${pageLink("sources", "How we count")}${pageLink("fix", "Report a correction")}</div>${credit ? `<p class="muted">Photo: ${esc(credit)}</p>` : ""}`;
@@ -353,7 +381,7 @@ function background(p, prior, later, vs) {
 function startDashboard() {
   const p = P[scope];
   if ($("theirvotes")) drawVotes(6);
-  if ($("theirbills")) drawBills($("billset").firstElementChild.dataset.k, 5);
+  if ($("billset")) drawBills($("billset").firstElementChild.dataset.k, 5);
   const seen = new IntersectionObserver(
     (list) => {
       const top = list.filter((e) => e.isIntersecting)[0];
@@ -389,12 +417,13 @@ const lensNotes = {
   final: "Votes that decided a bill or resolution in this chamber.",
   own: "Votes where they went against most of their own party’s voting Georgia members.",
   other: "Votes where most of each party took opposite sides and they joined the other one.",
+  spending: "Final votes on appropriations bills, which set aside public money for many purposes at once.",
   missed: "Recorded as not voting, present or excused. The records don’t say why.",
   all: "Every recorded roll call, including procedural steps.",
 };
 function drawVotes(n) {
   const p = P[scope],
-    inYear = votesOf(p).filter((v) => v.t.startsWith(val("vy"))),
+    inYear = votesOf(p).filter((v) => v.t.startsWith(val("vy")) && (!val("vi") || issuesOf(v).includes(val("vi")))),
     a = searchVotes(
       inYear.filter((v) => lens[state.lens][1](p, v)),
       val("vq"),
@@ -412,7 +441,7 @@ function drawVotes(n) {
 }
 function drawBills(k, n) {
   const a = state.bills.filter((b) =>
-    k === "bill" ? isBill(b) : k === "res" ? !isBill(b) : isBill(b) && billStage(b) === k,
+    k === "own" ? isBill(b) && billInfo(b[0])[2] === scope : k === "bill" ? isBill(b) : k === "res" ? !isBill(b) : isBill(b) && billStage(b) === k,
   );
   document
     .querySelectorAll("#billset button")

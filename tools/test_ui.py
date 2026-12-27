@@ -48,7 +48,7 @@ with sync_playwright() as w:
             for route in ev("Object.keys(pages)"):
                 go("#" + route + ("?id=O000174" if route == "official" else ""))
                 assert ev("document.documentElement.scrollWidth <= innerWidth"), (route, width)
-                assert ev("""[...document.links].every(a => a.getAttribute('href').startsWith('#') ? !a.target :
+                assert ev("""[...document.links].every(a => /^(#|tel:|mailto:)/.test(a.getAttribute('href')) ? !a.target :
                     a.target === '_blank' && a.relList.contains('noopener'))"""), route
                 assert ev("document.querySelectorAll('h1').length") == 1, route
                 assert not p.locator('a[href*="github.com"],a[href$=".csv"],a[href$=".json"],a[href$=".zip"]').count()
@@ -79,18 +79,29 @@ with sync_playwright() as w:
         assert ev("D.votes.every(v => Object.keys(v.v).every(id => P[id].h.some(h => parseInt(h[0]) === sessionStart(v) && h[1] === v.b)))")
 
         # Every single dashboard renders with the same section order and no template leaks.
-        bad = ev("""() => { const order = ['votes','patterns','bills','orders','local','money','election','background'], bad = [];
+        bad = ev("""() => { const order = ['score','votes','patterns','bills','orders','local','money','election','background'], bad = [];
           for (const p of all) { state = {}; const html = dashboard(p).replace(/data:image[^"]+/g, ''),
             keys = [...html.matchAll(/id="s-(\\w+)"/g)].map(m => order.indexOf(m[1]));
             if (keys.some((k, i) => k < 0 || (i && k <= keys[i - 1]))) bad.push(p.id + ' order');
             if (/undefined|NaN|\\[object|>null/.test(html)) bad.push(p.id + ' leak'); }
           return bad }""")
         assert not bad, bad[:10]
+        # The scorecard has the same rows in the same order for all 971 officials.
+        rows = ev("""() => new Set(all.map(p => { state = {}; const html = dashboard(p);
+          return [...html.slice(html.indexOf('id="s-score"'), html.indexOf('</section>', html.indexOf('id="s-score"'))).matchAll(/<dt>(.*?)<\\/dt>/g)]
+            .map(m => m[1].replace('Bills signed and vetoed', 'Bills introduced and passed')).join('|') })).size""")
+        assert rows == 1, rows
+        # Position changes really contain both votes on one measure in one session.
+        assert ev("""all.every(p => changedVotes(p).every(a => new Set(a.map(v => castBy(p, v))).size === 2
+          && new Set(a.map(v => v.b + v.k + norm(v.docs[0][0]))).size === 1))""")
+        # Issue matching covers a fair share of final votes and skips nominations.
+        assert ev("D.votes.filter(v => guide(v)[3] === 'nominee').every(v => !issuesOf(v).length)")
+        assert ev("(a => a.filter(v => issuesOf(v).length).length / a.length)(D.votes.filter(isFinal))") > 0.4
 
     if part in ("", "flows"):
         # Dashboard: facts first, filters, direct reload, no header hover change.
         open_at("#official?id=O000174")
-        assert "96.2%" in text(".factsheet") and "2,537 of 2,637" in text(".factsheet")
+        assert "96.2 / 100" in text(".factsheet") and "2,537 of 2,637" in text(".factsheet")
         assert ev("document.querySelector('.factsheet').getBoundingClientRect().top < innerHeight")
         assert "Courtesy U.S. Senate Historical Office" in text("#s-background")
         assert "<a href" not in text("#s-background")
@@ -104,6 +115,18 @@ with sync_playwright() as w:
         p.locator('.side [data-k="money"]').click()
         p.wait_for_timeout(150)
         assert ev("Math.abs(document.querySelector('#s-money').getBoundingClientRect().top) < 220")
+
+        # Scorecard jumps, issue filter, Congress bills, vetoes and AI summaries.
+        assert p.locator("#s-score dt").count() == 12 and p.locator("#s-bills .row").count() == 24
+        p.locator("#s-patterns .issue").first.click()
+        assert ev("state.lens === 'final' && !!val('vi')") and p.locator("#theirvotes .vote").count()
+        p.select_option("#vi", "")
+        p.get_by_role("button", name="See spending votes").click()
+        assert "appropriat" in text("#theirvotes").lower()
+        ev("id => show('vote', id)", ev("D.votes.find(v => v.k === '2025-2026' && v.docs[0][0] === 'SB 33' && v.docs.length === 1).id"))
+        assert "written by AI" in text("#inside")
+        ev("closeDetail()")
+        p.wait_for_timeout(200)
 
         # Roll call dialog: Back closes it, choices persist, external links open a new tab.
         p.locator('#lenses [data-k="key"]').click()
@@ -227,6 +250,15 @@ with sync_playwright() as w:
         assert p.locator("#townRows article").count() == 13
         p.fill("#placeQuery", "Coweta")
         assert "Coweta County" in text("#population")
+        go("#official?id=ga-governor")
+        assert "19 vetoed" in text("#s-score") and p.locator("#s-bills .row").count() == 19
+        go("#unity?b=GA+House")
+        p.locator("#byissue button").first.click()
+        assert "i=" in p.url and ev("analyticalRows.length && analyticalRows.every(x => issuesOf(x.v).includes(val('ui')))")
+        go("#elections")
+        with p.expect_download() as got:
+            p.get_by_role("button", name="Add to calendar").click()
+        assert "DTSTART;VALUE=DATE:20270920" in open(got.value.path()).read()
         go("#elections?q=151")
         assert "went to a runoff" in text("#results")
 
