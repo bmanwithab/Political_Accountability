@@ -25,7 +25,23 @@ with sync_playwright() as w:
     profile.wait_for_selector(".dial")
     print(profile.locator(".rating").inner_text())
     profile.set_viewport_size({"width":1280,"height":940})
+    def check_header(page):
+        header = page.locator(".profile-header")
+        page.mouse.move(1, 1)
+        colors = "el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]"
+        normal = header.evaluate(colors)
+        assert normal[0] != normal[1]
+        for target in (".identity", ".rating", ".identity a"):
+            header.locator(target).hover()
+            assert header.evaluate(colors) == normal, target
+
+    check_header(profile)
     profile.screenshot(path="/tmp/view.png")
+    profile.evaluate("go('official','','','','ga-governor')")
+    profile.locator(".identity h1", has_text="Brian Kemp").wait_for()
+    check_header(profile)
+    profile.set_viewport_size({"width": 390, "height": 844})
+    check_header(profile)
     profile.close()
     action("go('unity')")
     for ch in ["GA House","GA Senate","US House","US Senate"]:

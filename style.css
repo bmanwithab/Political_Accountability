@@ -613,10 +613,6 @@ textarea {
 .profile-header {
   cursor: default;
 }
-.profile-header:hover {
-  background: white;
-  border-color: var(--line);
-}
 .term {
   padding: 16px 0;
 }
