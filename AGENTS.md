@@ -79,7 +79,7 @@ For UI changes, test mobile and desktop, direct URL reloads, new-tab behavior, a
 
 Use a separate checkout and fresh raw directory. The fetcher reuses cached files and the builder replaces part files. Review the target sessions, source licenses and dates before running a refresh. No unattended refresh is configured.
 
-tools/build.py replaces only the part scripts in index.html, and tools/check.py tests that. Bump the `?v=` value on style.css, unity.js, dashboard.js and app.js in index.html with each release so browsers do not mix old and new files.
+tools/build.py replaces only the part scripts in index.html, and tools/check.py tests that. Keep the plain `style.css` and `app.js` style references in index.html, because deploy/package.sh rewrites them.
 
 Run the following sequence from the root.
 

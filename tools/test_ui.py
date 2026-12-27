@@ -1,7 +1,7 @@
 """Browser regression checks.
 
 Usage: python tools/test_ui.py [exported.html or http URL] [--part layout|data|flows]
-Leave out --part to run all three. The parts are independent and can run at the same time.
+TEST_URL also sets the address. Leave out --part to run all three. The parts are independent and can run at the same time.
 """
 
 from playwright.sync_api import sync_playwright
@@ -10,7 +10,7 @@ import os, sys
 args = sys.argv[1:]
 part = args.pop(args.index("--part") + 1) if "--part" in args else ""
 args = [a for a in args if a != "--part"]
-target = args[0] if args else "index.html"
+target = args[0] if args else os.getenv("TEST_URL", "index.html")
 base = target if target.startswith("http") else "file://" + os.path.abspath(target)
 READY = "typeof D !== 'undefined' && !!D && opened"
 
