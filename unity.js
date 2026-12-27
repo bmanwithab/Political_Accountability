@@ -7,9 +7,7 @@ let analyticalRows = [],
 const sessionStart = (v) =>
   v.b.startsWith("US")
     ? 2017 + 2 * (Number(v.k) - 115)
-    : v.k === "2026 special"
-      ? 2025
-      : parseInt(v.k);
+    : parseInt(v.k) - ((parseInt(v.k) + 1) % 2); // A 2026 special session belongs to 2025–26.
 function rosterParty(person, v) {
   const key = (v.session ??= v.b + sessionStart(v)),
     known = (person.parties ??= {});
@@ -431,7 +429,8 @@ function communityPage() {
   return `<section><h2>Who lives here</h2><p class="lead">Census estimates for any Georgia county, city or town.</p>
  <div class="filters"><label class="field grow"><span>Find a place</span><input id="placeQuery" type="search" value="${esc(args.get("q") || "")}" placeholder="City, town or county" oninput="filterCommunity()"></label><label class="field grow"><span>Place</span><select id="place" onchange="showCommunity()">${communityOptions(args.get("q") || "")}</select></label></div><div id="population"></div>
  <details><summary>About these figures</summary><p>From the Census Bureau’s 2020–24 American Community Survey, table B02001, via Census Reporter. Categories are race alone or multiple races. Hispanic origin is recorded separately. The ± values are published margins of error, and small estimates are especially uncertain.</p><p>Our records have no consistent source of self-identified race for officeholders, so we do not report or guess it.</p>${link("https://censusreporter.org/tables/B02001/", "Census table definitions")}</details></section>
- <section><h2>School spending per student, 2023–24</h2><p class="lead">Current operations, from the Census Bureau’s school finance survey via StatNorth. Two districts are covered so far.</p>
+ ${live.schools ? `<section><h2>School spending per student</h2>${schoolBars()}</section>` : ""}
+ ${live.schools ? "<section hidden>" : "<section>"}<h2>School spending per student, 2023–24</h2><p class="lead">Current operations, from the Census Bureau’s school finance survey via StatNorth. Two districts are covered so far.</p>
  ${[
    ["Coweta", 14562, 9482],
    ["Troup", 15162, 8491],
@@ -500,7 +499,7 @@ function populationOf([id, name, n, moe]) {
 function showCommunity() {
   const row = communities.find((x) => x[0] === val("place"));
   $("population").innerHTML = row
-    ? populationOf(row)
+    ? populationOf(row) + countySpending(row)
     : note("No place matches that name. Check the spelling or try the county.");
 }
 // Local rosters name consolidated governments and two counties differently from the Census file.
