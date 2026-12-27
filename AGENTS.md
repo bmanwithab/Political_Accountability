@@ -102,7 +102,7 @@ Check record counts by year and chamber, duplicate roll IDs, party and office ch
 
 ## Coolify handoff
 
-Use the repository root, Dockerfile build pack, container port 80 and health path `/`. No persistent volume or application environment variables are currently needed. The nginx container serves only the shipped app files. The owner handles domains, TLS and deployment unless they explicitly delegate those steps.
+Use the repository root, Dockerfile build pack, container port 80 and health path `/`. No persistent volume is needed. The one optional variable, `RESEARCH_URL`, points to the research service. The nginx container serves only the shipped app files. The owner handles domains, TLS and deployment unless they explicitly delegate those steps.
 
 ```sh
 docker build -t georgia-record:local .

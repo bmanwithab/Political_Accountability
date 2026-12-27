@@ -4,7 +4,7 @@ Search Georgia offices, compare recorded votes and examine financial and local r
 
 ## Coolify
 
-Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. No database, PHP runtime, build variables or persistent volume are needed. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
+Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. No database, PHP runtime, build variables or persistent volume are needed. Set the optional `RESEARCH_URL` variable to show findings approved in the [research service](research/README.md). The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
 
 After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Internal navigation stays in the same tab. External sources, including PDFs, open in new tabs. Interactive filters, dialogs and save actions stay in place.
 
@@ -68,7 +68,7 @@ Counts reflect the available sources, which have different cutoffs. Missing reco
 
 A Georgia roll covering multiple bills counts once per source roll ID and session. Historical congressional codes 1 and 6 mean yea and nay. Code 0 is excluded. Other statuses remain separate. Both comparison denominators require shared binary choices. Recognized speaker elections are excluded. Motion hints are simple reading aids based on wording. Read the document version and motion before interpreting a decision.
 
-This beta does not verify residency or collect public votes. It has no representative district poll, automated misconduct or conflict judgment, promise grade, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign disclosures, lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
+This beta does not verify residency or collect public votes. It has no representative district poll, automated misconduct or conflict judgment, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign disclosures, lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
 
 ## Source and reuse notes
 
