@@ -51,7 +51,10 @@ const esc = (v) =>
 const num = (n) => Number(n).toLocaleString("en-US"),
   usd = (n) => (n === "" ? "Unreported" : "$" + num(n));
 const link = (u, n) =>
-  /^https?:\/\//i.test(u)
+  /^https?:\/\//i.test(u) &&
+  !/(?:github\.com|githubusercontent\.com|\.(?:json|csv|zip)(?:[?#]|$))/i.test(
+    u,
+  )
     ? `<a class="source" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)} →</a>`
     : "";
 const btn = (s, fn, cl = "") =>
@@ -334,7 +337,7 @@ function query() {
           ? esc(z.city) +
               " · Possible districts only. ZIPs cross boundaries. " +
               link("https://mvp.sos.ga.gov/", "Verify your precinct") +
-              link(D.src.ZIP, "District source")
+              cite("VoteGA · Georgia district boundaries and ZIP crosswalk")
           : "No ZIP match. Try an official’s name.",
       );
     if (zip && period !== "State & federal roster")
@@ -512,7 +515,7 @@ function record(x) {
             .join(", "),
         link(e, "Bill history") +
           link(g, "Text") +
-          link(D.src.Bills, "Dataset") +
+          cite("VoteGA · Georgia General Assembly") +
           btn(
             "Find motions",
             `go('votes',${JSON.stringify(a)},'GA chambers','2025–26')`,
@@ -531,28 +534,30 @@ function record(x) {
         link(
           "https://www.fec.gov/data/candidate/" + b + "/?cycle=" + a,
           "FEC · " + b,
-        ) + link(D.src["FEC " + a], "Bulk ZIP"),
+        ) + cite("Federal Election Commission · " + a + " candidate summary"),
       );
     case "trades":
       return box(
         a + " · " + P[b].n + " · filed " + i,
         (c || "") + " " + (d || ""),
         esc(e) + " · " + esc(f) + " · Owner " + esc(g || "unspecified"),
-        link(h, "Original filing") + link(D.src.Trades, "Trade data"),
+        link(h, "Original filing") +
+          cite("VoteGA · Kadoa congressional transaction reports"),
       );
     case "orders":
       return box(
         a + " · " + b + " · " + c,
         d,
         tag(e),
-        link(f, "Signed order") + link(D.src.Orders, "CSV"),
+        link(f, "Signed order") + cite("VoteGA · Georgia Governor’s Office"),
       );
     case "local":
       return box(
         a + " · " + c,
         b + " · " + d,
         "Matched terms · " + esc(e.join(", ")),
-        link(f, "Meeting document") + link(D.src.Meetings, "Topic data"),
+        link(f, "Meeting document") +
+          cite("VoteGA · agenda and minutes topic index"),
       );
     case "schools":
       return box(
@@ -560,7 +565,7 @@ function record(x) {
         a,
         "",
         link(b, "District website") +
-          link(D.src.Schools, "Directory") +
+          cite("VoteGA · Georgia school district directory") +
           link("https://www.gadoe.org/", "Georgia education department"),
       );
     case "elections":
@@ -573,8 +578,7 @@ function record(x) {
               `<div class="divider row"><span>${esc(n)} · ${esc(p)} ${w ? tag("Winner") : ""}</span><b>${num(v)}</b></div>`,
           )
           .join(""),
-        link(f, "Results") +
-          link(D.src[a.startsWith("2026-12") ? "runoff" : "election"], "Data"),
+        link(f, "Results") + cite("Georgia Secretary of State via VoteGA"),
       );
   }
 }
@@ -635,6 +639,87 @@ function stats(id, vs) {
  <b>Your agreement · ${m.length ? same + " of " + m.length + " (" + Math.round((100 * same) / m.length) + "%)" : "No shared choices yet"}</b>
  ${m.length ? `<div class="line"><i style="width:${(100 * same) / m.length}%"></i></div>` : ""}<div class="muted">Only motions where both chose yea or nay. Self-selected, private sample.</div></div>`;
 }
+function portraitCredit(p) {
+  if (!D.pics[p.id] || !p.credit) return "";
+  // Treat all imported metadata as text, even when the publisher supplied HTML.
+  const credit = p.credit.replace(/<[^>]*>/g, "").trim();
+  return '<div class="muted">Photo · ' + esc(credit) + "</div>";
+}
+
+function voteSource(key) {
+  if (key === "119")
+    return "VoteGA · House Clerk and U.S. Senate, 119th Congress";
+  if (/^11[5-8]$/.test(key)) return "UCLA Voteview · " + key + "th Congress";
+  return "VoteGA · Georgia General Assembly, " + key + " session";
+}
+
+function officeHistory(p, votes) {
+  if (!p.h.length) return "";
+  const cards = p.h
+    .map(([period, chamber, district, party]) => {
+      const start = parseInt(period, 10);
+      const federal = chamber.startsWith("US");
+      const session = federal ? String(115 + (start - 2017) / 2) : period;
+      const rows = votes.filter(
+        (v) =>
+          v.b === chamber &&
+          (v.k === session ||
+            (session === "2025-2026" && v.k === "2026 special")),
+      );
+      const counts = {};
+      for (const v of rows) counts[v.v[p.id]] = (counts[v.v[p.id]] || 0) + 1;
+      const breakdown = Object.entries(names)
+        .filter(([code]) => counts[code])
+        .map(
+          ([code, label]) => esc(label) + " <b>" + num(counts[code]) + "</b>",
+        )
+        .join(" · ");
+      const office =
+        {
+          "US Senate": "U.S. Senate",
+          "US House": "U.S. House",
+          "GA House": "Georgia House",
+          "GA Senate": "Georgia Senate",
+        }[chamber] || chamber;
+      const source = federal
+        ? (start === 2025 ? "Congress.gov via VoteGA" : "UCLA Voteview") +
+          " · " +
+          session +
+          "th Congress"
+        : "Georgia General Assembly via VoteGA";
+      const years = [start, start + 1]
+        .filter((y) => rows.some((v) => v.t.startsWith(String(y))))
+        .map((y) =>
+          btn(
+            "View " + y + " votes",
+            `go('votes','','${chamber}','${y}','${p.id}')`,
+            "compact",
+          ),
+        )
+        .join(" ");
+      return `<section class="divider term">
+      <b>${esc(period.replace("-", "–"))} · ${esc(office)}</b>
+      <div>${district ? "District " + esc(district) + " · " : ""}${esc(party === "Democrat" ? "Democratic" : party)}</div>
+      <p>${rows.length ? num(rows.length) + " recorded roll calls<br>" + breakdown : "No roll calls linked to this session."}</p>
+      ${years}
+      <div class="muted">Roster source · ${esc(source)}</div>
+      ${rows.length ? '<div class="muted">Votes · ' + esc(voteSource(session)) + (rows.some((v) => v.k === "2026 special") ? " and 2026 special session" : "") + "</div>" : ""}
+    </section>`;
+    })
+    .join("");
+  const bio = p.b.startsWith("US")
+    ? link(
+        "https://bioguide.congress.gov/search/bio/" + p.id,
+        "Congressional biography",
+      )
+    : link(p.u, "Georgia legislator profile");
+  return `<details class="history"><summary>Office history &amp; sources</summary>
+   <small>Each entry covers a legislative session. Service may span only part of it. Counts include the roll calls with a recorded status for this member.</small>
+   ${cards}${bio}</details>`;
+}
+const cite = (text) =>
+  '<span class="muted citation">Source · ' + esc(text) + "</span>";
+
 function profile(p) {
   let id = p.id,
     vs = D.votes.filter((v) => v.v[id]),
@@ -644,9 +729,9 @@ function profile(p) {
     t = D.trades.filter((x) => x[1] === id);
   const open = (r, label) =>
     btn(label, `go('${r}','','','','${id}')`, "primary");
-  return `<div class="card">${photo(p, true)}<div><h2>${esc(p.n)}</h2>${esc(seat(p))}<br>${esc([p.p, p.s].filter(Boolean).join(" · "))}<br>${link(p.u, "Office / source")}${link(p.img, p.credit || "Photo")}</div></div>
+  return `<div class="card profile-header">${photo(p, true)}<div><h2>${esc(p.n)}</h2>${esc(seat(p))}<br>${esc([p.p, p.s].filter(Boolean).join(" · "))}<br>${link(p.u, "Official profile")}${portraitCredit(p)}</div></div>
  <div class="tools">${btn(stars.includes(id) ? "★ Saved" : "☆ Save", `toggle('${id}','star')`)}${vs.length ? btn(pair.includes(id) ? "Remove from comparison" : "Add to comparison", `toggle('${id}','pair')`) : ""}${pair.length ? jump("compare", "Compare (" + pair.length + "/2)") : ""}</div>
- ${p.h.length ? `<details><summary>Office history & roster sources</summary>${p.h.map(([y, b, d, party]) => `<div>${esc([y, b, d, party].filter(Boolean).join(" · "))} ${link(D.src[ga ? y + " roster" : 115 + (parseInt(y) - 2017) / 2 + (parseInt(y) === 2025 ? " roster" : " members")], "Roster")}</div>`).join("")}<small>Session listings, including partial terms. Profile shows the latest office found.</small></details>` : ""}
+ ${officeHistory(p, vs)}
  ${p.c.length ? "<details><summary>Committees</summary>" + p.c.map((x) => esc(x)).join(" · ") + "</details>" : ""}
  ${vs.length ? stats(id, vs) + historyRows(id, vs) + open("votes", "All votes →") : note("No individual roll calls indexed for this listing.")}
  <div class="tools">${ga ? open("bills", "2025–26 sponsorships") : ""}${id === "ga-governor" ? jump("orders") : ""}${p.b === "Local" ? btn("Search meetings", `go('local',${JSON.stringify(p.d.split(" · ")[0].replace(/^City of /, ""))})`) : ""}${["ga-governor", "O000174"].includes(id) ? jump("claims") : ""}${jump("ethics")}${jump("fix")}</div>
@@ -746,7 +831,7 @@ function motion(v) {
       : String(2017 + (Number(v.k) - 115) * 2);
   return `<div class="eyebrow">${esc(v.t)} · ${esc(v.b)} · Roll ${esc(v.r)}</div><h2>${esc(v.q || "Recorded motion")}</h2>
  <p>${tag(v.res)} &nbsp; ${esc(v.a)} yea · ${esc(v.z)} nay <small>Chamber totals as supplied</small></p>
- ${explain(v)}${link(v.u, "Official roll call")}${link(D.src[v.k], "Vote data · " + v.id)}${link(D.src[v.k + " rollcalls"], "Motions")}
+ ${explain(v)}${link(v.u, "Official roll call")}${cite(voteSource(v.k))}
  <div class="panel">${!canVote(v) ? note("Named elections can be encoded as yea or nay by Voteview. Consult the official record for the candidates.") : v.docs.length > 1 ? note("One roll call covers all " + v.docs.length + " measures below. It does not identify a separate choice for each.") : ""}${v.docs.map(([a, b, u]) => '<div class="divider">' + link(u, a || "Document") + (!u ? esc(a) + " " : "") + esc(b) + "</div>").join("")}</div>
  ${canVote(v) ? `<div class="panel"><h3>How would you vote on this motion?</h3><div class="tools">${["Y", "N", ""].map((c) => btn(names[c] || "Clear", `choose('${v.id}','${c}')`, c && choice[v.id] === c ? "active" : "")).join("")}</div><small>Private on this device. No official vote or message is sent.</small></div>` : note("Candidate selection or other nonbinary motion. See the original record for named votes.")}
  <h3>Georgia members · ${rows.length}</h3><input type="search" placeholder="Filter names" aria-label="Filter member names" oninput="filterMembers(this.value)">
@@ -904,12 +989,13 @@ const special = {
  <p><b>Financial records</b> · FEC summaries span five cycles. Profile links use explicit FEC IDs only. The motion guide uses simple wording rules and does not analyze the full bill. Stock trades are a partial VoteGA export via Kadoa, filtered by transaction date. Missing filings are unknown. Georgia donations, lobbying, personal finances and spending have separate source portals.</p>
  <p><b>Other coverage</b> · 2020–26 executive orders, 2026 general and runoff contests, selected local listings and meeting topics, school district directory and selected board members. Meetings use VoteGA’s keyword categories. Individual attendance, district opinion, all promises and conflicts have no comprehensive verified dataset here.</p>
  <p><b>Equal treatment</b> · Same filters, labels, ordering and formulas for all parties. No partisan weights or overall scores. The comparison denominator includes only shared binary choices, excluding identified speaker elections. Personal agreement uses your selected binary choices. No demographic or district inference.</p>
- ${jump("fix")}${link("https://www.votega.org/open-data", "VoteGA open data")}${link("https://voteview.com/articles/data_help_votes", "Vote codes")}${link("https://www.fec.gov/campaign-finance-data/all-candidates-file-description/", "FEC fields")}
- </div><div class="panel"><h2>Attribution & source files</h2><p>VoteGA.org · Adapted, filtered, joined and compressed under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")} Original sources include the Georgia General Assembly, Georgia Secretary of State, Governor, local public offices, Clerk of the House, Senate and Congress.gov. ZIP data uses Georgia reapportionment plans, Census blocks, HUD–USPS and USPS. Portrait credits appear on profiles. Third-party media rights remain with their owners.</p>
+ ${jump("fix")}${link("https://www.votega.org/", "VoteGA")}${link("https://voteview.com/articles/data_help_votes", "Vote codes")}${link("https://www.fec.gov/campaign-finance-data/all-candidates-file-description/", "FEC fields")}
+ </div><div class="panel"><h2>Where the records come from</h2><p>VoteGA.org · Adapted, filtered, joined and compressed under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")} Original sources include the Georgia General Assembly, Georgia Secretary of State, Governor, local public offices, Clerk of the House, Senate and Congress.gov. ZIP data uses Georgia reapportionment plans, Census blocks, HUD–USPS and USPS. Portrait credits appear on profiles. Third-party media rights remain with their owners.</p>
  <p>Lewis, Jeffrey B., Keith Poole, Howard Rosenthal, Adam Boche, Aaron Rudkin, and Luke Sonnet (2026). ${link("https://voteview.com/", "Voteview: Congressional Roll-Call Votes Database")} Campaign totals from the Federal Election Commission. Files may be revised after this snapshot.</p>
- ${Object.entries(D.src)
-   .map(([k, v]) => link(v, k))
-   .join("")}</div>`,
+ <h3>Explore public records</h3>
+ <div class="divider"><b>Georgia offices and legislation</b><br>${link("https://www.legis.ga.gov/", "General Assembly")}${link("https://www.votega.org/", "VoteGA")}${link("https://gov.georgia.gov/", "Governor’s office")}</div>
+ <div class="divider"><b>Congressional service and votes</b><br>${link("https://bioguide.congress.gov/", "Biographical directory")}${link("https://clerk.house.gov/Votes", "House votes")}${link("https://www.senate.gov/legislative/votes_new.htm", "Senate votes")}</div>
+ <div class="divider"><b>Elections and financial records</b><br>${link("https://sos.ga.gov/elections-division", "Georgia elections")}${link("https://www.fec.gov/data/", "Campaign finance")}${jump("ethics", "Disclosure searches", "link")}</div></div>`,
 };
 async function start() {
   $("menu").innerHTML =

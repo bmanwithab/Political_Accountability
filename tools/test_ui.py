@@ -21,12 +21,28 @@ with sync_playwright() as w:
     for x in p.evaluate("Object.keys(pages)"):
         action("go('" + x + "')")
         assert p.evaluate("document.body.scrollWidth") <= 390
+        assert not p.locator('a[href*="github.com"],a[href$=".csv"],a[href$=".json"],a[href$=".zip"]').count()
         print(
             x,
             p.evaluate("document.body.scrollWidth"),
             p.locator("#count").all_text_contents(),
             errs[:2],
         )
+    for id in ["O000174","W000790","835"]:
+        action("show('person','"+id+"')")
+        assert '<a href' not in p.locator('.profile-header').inner_text()
+        p.locator('.history summary').click()
+        assert p.locator('.history .term').count() >= 3
+        assert p.evaluate('detail.scrollWidth<=detail.clientWidth')
+        if id=="O000174":
+            assert "Courtesy U.S. Senate Historical Office" in p.locator('.profile-header').inner_text()
+            assert "117th Congress" in p.locator('.history').inner_text()
+            print(p.locator('.history').inner_text()[:550])
+            p.get_by_text("View 2021 votes",exact=True).first.click()
+            p.wait_for_timeout(350)
+            assert p.evaluate("items.length>0&&items.every(v=>v.b==='US Senate' && v.t.startsWith('2021') && v.v.O000174)")
+        else:
+            action("detail.close()")
     action("go('bills','HB 974')")
     assert p.locator("#count").inner_text() == "1 results"
     p.get_by_text("Find motions", exact=True).click()

@@ -610,3 +610,27 @@ textarea {
     display: none;
   }
 }
+.profile-header {
+  cursor: default;
+}
+.profile-header:hover {
+  background: white;
+  border-color: var(--line);
+}
+.term {
+  padding: 16px 0;
+}
+.term p {
+  margin: 8px 0;
+}
+.term button {
+  margin: 0 4px 10px 0;
+}
+.history > .source {
+  margin-top: 14px;
+}
+.citation {
+  display: block;
+  flex-basis: 100%;
+  margin: 4px 0;
+}

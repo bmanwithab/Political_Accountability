@@ -1,4 +1,4 @@
-# Georgia Record · v0.1.0 beta
+# Georgia Record · v0.1.1 beta
 
 Search Georgia offices, compare recorded votes and examine financial and local records. This independent static app includes an offline snapshot dated December 27, 2026. No account, API key, ads, analytics, external fonts or server database. External citations and GitHub correction drafts open only when selected.
 
@@ -60,3 +60,7 @@ python tools/fetch.py
 (cd raw && python ../tools/build.py ..)
 python tools/check.py
 ```
+
+### Release 0.1.1
+
+Office history shows the session, chamber, district where applicable, party, vote breakdown, named sources and buttons for viewing each year. Photo credits are plain text. Source files remain documented in the import tools. Reader-facing links open profiles and public records.
