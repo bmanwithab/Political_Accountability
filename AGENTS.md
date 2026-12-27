@@ -89,6 +89,10 @@ python tools/test_ui.py
 
 Check record counts by year and chamber, duplicate roll IDs, party and office changes, missing photos and source failures against the prior snapshot. Investigate every unexpected change before updating count assertions. Update dates and coverage in the app and README. Refresh the manually curated council and school records in unity.js separately against original sources.
 
+## Research service
+
+`research/` is a separate, password-protected container that researches questions with Ollama Cloud. Read research/README.md before changing it. Run `python research/test_research.py` after a change. Keep it out of the public site's image, keep keys in environment variables, and never publish its findings without a person's review.
+
 ## Coolify handoff
 
 Use the repository root, Dockerfile build pack, container port 80 and health path `/`. No persistent volume or application environment variables are currently needed. The nginx container serves only the shipped app files. The owner handles domains, TLS and deployment unless they explicitly delegate those steps.

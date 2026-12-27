@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Research · Georgia Record</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { --ink: #17231f; --muted: #52605a; --line: #cfd8d2; --pine: #0f4a3e; --paper: #f6f8f5; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 17px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+      header { background: var(--pine); color: #fff; padding: 14px 20px; font-weight: 700; }
+      main { max-width: 1120px; margin: auto; padding: 24px 20px 60px; display: grid; gap: 36px; grid-template-columns: 300px minmax(0, 1fr); }
+      h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; overflow-wrap: anywhere; }
+      h2 { font-size: 1.1rem; margin: 28px 0 8px; }
+      form { grid-column: 1 / -1; max-width: 760px; }
+      label { display: block; font-weight: 700; margin-bottom: 6px; }
+      textarea { width: 100%; font: inherit; padding: 10px; border: 1px solid #7b8982; border-radius: 6px; resize: vertical; }
+      button { font: inherit; cursor: pointer; }
+      form button { margin-top: 10px; padding: 9px 18px; border: 0; border-radius: 6px; background: var(--pine); color: #fff; font-weight: 700; }
+      form button:disabled { opacity: 0.6; }
+      :focus-visible { outline: 3px solid #b97900; outline-offset: 2px; }
+      a { color: var(--pine); overflow-wrap: anywhere; }
+      .muted { color: var(--muted); font-size: 0.92rem; }
+      #runs { list-style: none; padding: 0; margin: 0; }
+      #runs button { width: 100%; text-align: left; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; overflow-wrap: anywhere; }
+      #runs button[aria-current="true"] { background: #e2ebe5; }
+      #runs span { display: block; }
+      article { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 12px 0; overflow-wrap: anywhere; }
+      article p { margin: 0 0 8px; }
+      blockquote { margin: 0 0 10px; padding: 8px 12px; background: var(--paper); }
+      @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); gap: 24px; } #run { order: 1; } nav { order: 2; } }
+    </style>
+  </head>
+  <body>
+    <header>Georgia Record research</header>
+    <main>
+      <form id="ask">
+        <label for="question">What should be researched?</label>
+        <textarea id="question" rows="3" minlength="10" maxlength="1000" required aria-describedby="hint"></textarea>
+        <div class="muted" id="hint">Name the official and their office or district, so that people with the same name aren’t mixed up.</div>
+        <button>Start research</button>
+        <span id="problem" role="alert"></span>
+      </form>
+      <nav aria-label="Past research"><h2 style="margin-top: 0">Research</h2><ul id="runs"></ul></nav>
+      <section id="run" aria-live="polite"></section>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const STATUS = { waiting: "Waiting", running: "Researching", done: "Finished", failed: "Stopped" };
+      let selected = Number(location.hash.slice(1)) || 0;
+      let shown = "";
+      let timer;
+
+      // Everything from the model or a web page goes in as text, never as HTML.
+      function el(tag, text, props = {}, ...children) {
+        const node = Object.assign(document.createElement(tag), props);
+        if (text) node.textContent = text;
+        node.append(...children);
+        return node;
+      }
+      async function api(path, options) {
+        const response = await fetch(path, options);
+        const body = await response.json();
+        if (!response.ok) throw Error(body.error);
+        return body;
+      }
+      const when = (iso) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+      function finding(f) {
+        const link = el("a", f.title, { href: f.url, target: "_blank", rel: "noopener noreferrer" });
+        const facts = [new URL(f.url).hostname, f.government && "government site", f.published && `dated ${f.published}`, `read ${f.retrieved}`];
+        return el("article", "", {}, el("p", "", {}, el("strong", f.claim)), el("blockquote", `“${f.quote}”`), link,
+          el("div", facts.filter(Boolean).join(" · "), { className: "muted" }));
+      }
+      function draw(run) {
+        const busy = run.status === "waiting" || run.status === "running";
+        const parts = [
+          el("h1", run.question),
+          el("p", `${STATUS[run.status]} · ${when(run.created)} · ${run.model}`, { className: "muted" }),
+        ];
+        if (run.status === "failed") parts.push(el("p", run.note));
+        parts.push(el("h2", `Findings (${run.findings.length})`));
+        parts.push(run.findings.length
+          ? el("p", "Each quote was matched to its page automatically. Check that it supports the claim before you use it.", { className: "muted" })
+          : el("p", busy ? "Findings appear here as they are saved." : "No supported findings were saved."));
+        parts.push(...run.findings.map(finding));
+        if (run.status === "done" && run.note) parts.push(el("h2", "What is still unclear, according to the AI"), el("p", run.note));
+        parts.push(el("details", "", { open: busy }, el("summary", `Steps taken (${run.steps.length})`), el("ol", "", {}, ...run.steps.map((s) => el("li", s)))));
+        $("run").replaceChildren(...parts);
+      }
+      async function refresh() {
+        clearTimeout(timer);
+        try {
+          const runs = await api("/api/runs");
+          selected ||= runs[0]?.id || 0;
+          $("runs").replaceChildren(...runs.map((r) => {
+            const button = el("button", "", { type: "button", onclick: () => choose(r.id) }, el("span", r.question), el("span", `${STATUS[r.status]} · ${when(r.created)}`, { className: "muted" }));
+            button.setAttribute("aria-current", r.id === selected);
+            return el("li", "", {}, button);
+          }));
+          if (selected) {
+            const run = await api(`/api/runs/${selected}`);
+            // Redraw only on a change, so a poll doesn't disturb reading.
+            if (JSON.stringify(run) !== shown) draw(run);
+            shown = JSON.stringify(run);
+          } else $("run").replaceChildren(el("p", "Your research will appear here."));
+          $("problem").textContent = "";
+          if (runs.some((r) => r.status === "waiting" || r.status === "running")) timer = setTimeout(refresh, 3000);
+        } catch (error) {
+          $("problem").textContent = `Could not load research. ${error.message}`;
+          timer = setTimeout(refresh, 10000);
+        }
+      }
+      function choose(id) {
+        selected = id;
+        history.replaceState(null, "", `#${id}`);
+        refresh();
+      }
+      $("ask").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = event.target.querySelector("button");
+        button.disabled = true;
+        try {
+          const { id } = await api("/api/runs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question: $("question").value }),
+          });
+          $("question").value = "";
+          choose(id);
+        } catch (error) {
+          $("problem").textContent = error.message;
+        }
+        button.disabled = false;
+      });
+      refresh();
+    </script>
+  </body>
+</html>
