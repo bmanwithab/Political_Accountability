@@ -9,7 +9,7 @@ for file in *.css *.js; do
     asset="assets/${file%.*}.$hash.${file##*.}"
     grep -Fq "=\"$file\"" "$out/index.html" || { echo "Unreferenced $file" >&2; exit 1; }
     cp "$file" "$out/$asset"
-    sed -i "s|=\"$file\"|=\"$asset\"|g" "$out/index.html"
+    sed -i "s|=\"$file\"|=\"$asset?rev=2\"|g" "$out/index.html"
 done
 # Reject an HTML reference missed by the Docker copy list.
 if grep -E '(src|href)="[a-zA-Z0-9_.-]+\.(css|js)"' "$out/index.html"; then

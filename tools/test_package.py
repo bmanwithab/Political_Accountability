@@ -17,7 +17,7 @@ def package(src, out):
     for file in [*src.glob("*.css"), *src.glob("*.js")]:
         digest = hashlib.sha256(file.read_bytes()).hexdigest()[:20]
         url = f"assets/{file.stem}.{digest}{file.suffix}"
-        assert f'="{url}"' in html and (out / url).read_bytes() == file.read_bytes()
+        assert f'="{url}?rev=2"' in html and (out / url).read_bytes() == file.read_bytes()
         urls[file.name] = url
     return urls
 
