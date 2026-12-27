@@ -46,33 +46,48 @@ function changedVotes(p) {
   }
   return [...seen.values()].filter((a) => new Set(a.map((v) => castBy(p, v))).size > 1);
 }
+// Days with a recorded vote in their chamber while they served, and the days they took part.
+function votingDays(p, vs) {
+  const days = new Map();
+  for (const v of vs) {
+    const k = v.b + v.t.slice(0, 10);
+    days.set(k, days.get(k) || ["Y", "N", "P", "J", "L"].includes(castBy(p, v)));
+  }
+  return [[...days.values()].filter(Boolean).length, days.size];
+}
 const jump = (k, label) =>
   `<button type="button" class="link" onclick="jumpTo('${k}')">${label}</button>`;
 
 function scorecard(p, x) {
   const { vs, m, bills, own, laws, money, trades } = x,
     fed = p.b.startsWith("US"),
-    governor = p.id === "ga-governor",
+    governor = p.b === "Statewide" && p.d === "Governor",
     noVotes = p.b === "Local" ? "Local roll calls are not in our sources." : "This office does not cast roll-call votes.",
     spend = vs.filter((v) => isSpending(v) && binary(castBy(p, v))),
     yes = spend.filter((v) => castBy(p, v) === "Y").length,
     changed = x.changed.length,
     mine = agreement(p),
-    top = money[0];
+    top = money[0],
+    giver = topGiver(p),
+    papers = live.disclosures?.[p.id],
+    lobby = live.lobbying?.[p.id],
+    [here, days] = votingDays(p, vs);
   const none = (why) => ["Not available", why, "", true];
   const groups = [
     [
       "Voting",
       [
         ["Overall participation score", ...(m.score === null || !vs.length ? none(noVotes) : [`${m.score.toFixed(1)} <small>/ 100</small>`, `Voted yea or nay on ${num(m.cast)} of ${num(m.counted)} eligible votes. It measures activity, not quality.`, jump("votes", "See the votes")])],
-        ["Voting attendance", ...(m.counted ? [`${num(m.missed)} missed`, `Recorded as not voting. ${plural(m.excused, "more was", "more were")} excused. Official daily attendance is not in our sources.`, m.missed || m.excused ? `<button type="button" class="link" onclick="setLens('missed');jumpTo('votes')">See missed votes</button>` : ""] : none(noVotes))],
+        ["Voting attendance", ...(m.counted ? [`${num(here)} of ${num(days)} <small>days</small>`, `Voting days when they cast a vote or answered present. They missed ${plural(m.missed, "vote")}, plus ${num(m.excused)} excused. No daily attendance list is in our sources.`, m.missed || m.excused ? `<button type="button" class="link" onclick="setLens('missed');jumpTo('votes')">See missed votes</button>` : ""] : none(noVotes))],
         ["Voted both ways on one bill", ...(m.counted ? [num(changed), changed ? "Measures where they voted both yea and nay on final votes in one session. The text may have changed in between." : "No measure where they voted both ways on final votes in one session.", changed ? jump("patterns", "See each one") : ""] : none(noVotes))],
       ],
     ],
     [
       "Lawmaking and spending",
       [
-        governor
+        governor && p.id !== "ga-governor"
+          ? ["Bills signed and vetoed", ...none("Our bill records cover 2025–26 only.")]
+          : governor
           ? ["Bills signed and vetoed", `${num(R.governor.signed)} <small>signed</small> ${num(R.governor.vetoes.length)} <small>vetoed</small>`, "Bills and resolutions from the 2025–26 regular session.", jump("bills", "See the vetoes")]
           : ["Bills introduced and passed", ...(own.length || bills.length
               ? [`${num(own.length)} <small>introduced</small> ${num(laws)} <small>became law</small>`, fed ? "As lead sponsor in Congress, January 2025 to November 25, 2026. Few bills become law on their own. Many are folded into larger ones." : `As lead sponsor, 2025–26 session. They also co-sponsored ${num(bills.length - own.length)}.`, jump("bills", "See the bills")]
@@ -83,10 +98,12 @@ function scorecard(p, x) {
     [
       "Money and interests",
       [
-        ["Major financial contributors", ...(top && +top[4] ? [`${Math.round((100 * top[6]) / top[4])}% <small>from individuals</small>`, `Of ${usdShort(top[4])} raised in the ${top[0]} cycle. The rest includes committees, transfers and loans. Donor names are in the official report.`, link(`https://www.fec.gov/data/candidate/${top[1]}/?cycle=${top[0]}`, "FEC report")] : [fed ? "Not available" : "Search official files", fed ? "No campaign report matched to this person by ID." : "Georgia keeps state and local donor reports in its own database.", jump("money", "Where to look"), fed])],
-        ["Personal financial disclosures", ...(trades.length ? [plural(trades.length, "stock trade"), "Reported transactions only. Full yearly disclosures are in the official database.", jump("money", "See trades and filings")] : ["Search official files", fed ? "No stock trades in our source, which covers only five members." : "Georgia publishes these in its own database.", jump("money", "Where to look")])],
+        ["Major financial contributors", ...(top && +top[4] ? [`${Math.round((100 * top[6]) / top[4])}% <small>from individuals</small>`, `Of ${usdShort(top[4])} raised in the ${top[0]} cycle. The rest includes committees, transfers and loans. ${giver ? `Top committee: ${esc(giver[0])}, ${usd(giver[2])}.` : ""}`, giver ? jump("money", "See the top givers") : link(`https://www.fec.gov/data/candidate/${top[1]}/?cycle=${top[0]}`, "FEC report")] : [fed ? "Not available" : "Search official files", fed ? "No campaign report matched to this person by ID." : "Georgia keeps state and local donor reports in its own database.", jump("money", "Where to look"), fed])],
+        ["Personal financial disclosures", ...(papers ? [plural(papers.length, "filing"), `With the House Clerk since 2017.${trades.length ? ` We also list ${plural(trades.length, "stock trade")}.` : ""}`, jump("money", "Read the filings")] : trades.length ? [plural(trades.length, "stock trade"), "Reported transactions only. Full yearly disclosures are in the official database.", jump("money", "See trades and filings")] : ["Search official files", fed ? "No stock trades in our source, which covers only five members." : "Georgia publishes these in its own database.", jump("money", "Where to look")])],
         ["Conflicts of interest", "Not rated", p.c.length ? `We list ${plural(p.c.length, "committee")}${trades.length ? " beside their reported trades" : ""} so you can check for overlap. Overlap alone proves nothing.` : "Compare filings yourself. We don’t accuse anyone.", jump("money", "What to check")],
-        ["Lobbying connections", "Search official files", "Lobbying reports name clients and issues, but our source has no data tying them to one official.", jump("money", "Where to look")],
+        lobby
+          ? ["Lobbying connections", `${usd(lobby.total)} <small>reported</small>`, `Gifts and event costs that ${plural(lobby.groups, "lobbying group")} reported in their honor, ${lobby.years.join(" and ")}. A gift is not proof of influence.`, jump("money", "See the groups")]
+          : ["Lobbying connections", "Search official files", "Lobbying reports name clients and issues, but our source has no data tying them to one official.", jump("money", "Where to look")],
       ],
     ],
     [

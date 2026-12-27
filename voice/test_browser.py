@@ -158,6 +158,7 @@ with sync_playwright() as w:
     fits()
     page.set_viewport_size({"width": 1280, "height": 900})
     if shots:
+        page.add_style_tag(content="header.site { position: static !important }")
         page.locator("#s-voice").screenshot(path=shots / "dashboard.png")
     for route in ("home", "voice", "sources", f"official?id={house}", "official?id=ga-governor", "official?id=" + senator):
         for width in (360, 768, 1280):

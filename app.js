@@ -85,7 +85,7 @@ const topics = {
   "land-use": "Land use",
   "local-taxes": "Local taxes",
 };
-const years = Array.from({ length: 10 }, (_, i) => String(2026 - i));
+let years = []; // newest first, set from the votes at startup
 // Names voters see on the ballot. The roster's formal name stays searchable.
 const ballotNames = {
   F000465: "Drew Ferguson IV",
@@ -341,7 +341,7 @@ function photo(p, big = false) {
       )}</span>`;
 }
 const current = (p) =>
-  p.b === "Local" || !p.s || p.s === "Suspended" || p.s === "Incoming";
+  (p.b === "Local" && p.s !== "Historical") || !p.s || p.s === "Suspended" || p.s === "Incoming";
 const status = (p) =>
   p.s === "Historical" ? "Former member" : p.s === "Listed" ? "" : p.s;
 function seat(p) {
@@ -523,8 +523,8 @@ function home() {
  ${saved.length ? `<section><div class="head"><h2>Your saved officials</h2>${pageLink("my", "Manage saved")}</div>${grid(saved)}</section>` : ""}
  ${voiceHome()}
  <section><div class="head"><h2>Latest final votes</h2>${pageLink("votes", "Search all votes")}</div><p class="lead">The newest decision on a bill or resolution in each chamber. Bars show how Georgia’s members split.</p><div class="votes">${latest.map((v) => voteRow(v)).join("")}</div></section>
- <section><div class="head"><h2>Do the parties agree?</h2>${pageLink("unity", "Explore the votes")}</div><p class="lead">How often most voting Georgia Democrats and most voting Georgia Republicans took the same side, 2017 to 2026.</p><div id="agree"><p class="muted" role="status">Counting votes…</p></div></section>
- <section><div class="head"><h2>Statewide offices and U.S. Senate</h2>${pageLink("people", "All current officials")}</div>${grid(["ga-governor", "ga-lt-governor", ...all.filter((p) => p.b === "US Senate" && current(p)).map((p) => p.id), "ga-secretary-of-state", "ga-attorney-general"].map((id) => P[id]))}</section>
+ <section><div class="head"><h2>Do the parties agree?</h2>${pageLink("unity", "Explore the votes")}</div><p class="lead">How often most voting Georgia Democrats and most voting Georgia Republicans took the same side since 2017.</p><div id="agree"><p class="muted" role="status">Counting votes…</p></div></section>
+ <section><div class="head"><h2>Statewide offices and U.S. Senate</h2>${pageLink("people", "All current officials")}</div>${grid(["ga-governor", "ga-lt-governor", ...all.filter((p) => p.b === "US Senate" && current(p)).map((p) => p.id), "ga-secretary-of-state", "ga-attorney-general"].map(holder))}</section>
  <section><h2>Look something up</h2><div class="doors">${[
    ["elections", "2026 election results", "Who won each state and federal seat in November and December."],
    ["money", "Campaign money", "What federal candidates raised and spent, from FEC reports."],
@@ -572,7 +572,7 @@ const lists = {
   money: "Reports to the Federal Election Commission by Georgia candidates for Congress, including those who lost. Totals include transfers and loans.",
   trades: "Reported by five Georgia members of Congress in our source. Records for Rich McCormick could not be retrieved. Trades may belong to a spouse or child, and a report alone is not evidence of misconduct.",
   local: "Agendas and minutes that mention selected topics. A mention does not mean a policy was adopted.",
-  orders: "Governor’s executive orders, 2020 to 2026.",
+  orders: "Governor’s executive orders since 2020.",
   schools: "Every Georgia school district. Board member listings currently cover Troup County only.",
   elections: "Certified results from November 3 and December 1, 2026. Winners may not have taken office yet.",
   budget: "Georgia budget measures from 2025–26. These authorize spending. They do not show what was actually paid.",
@@ -699,7 +699,7 @@ function query() {
     if (zip) {
       hint = z
         ? note(
-            `<b>${esc(z.city)}, ${zip}.</b> A ZIP code can cross district lines. The most likely match is listed first. ${link("https://mvp.sos.ga.gov/", "Confirm your exact districts")}<div class="muted">ZIP and district matches from VoteGA, using 2023 district maps.</div>`,
+            `<b>${esc(z.city)}, ${zip}.</b> A ZIP code can cross district lines. The most likely match is listed first. ${link("https://mvp.sos.ga.gov/", "Confirm your exact districts")}<div class="muted">ZIP and district matches from VoteGA, using 2023 district maps.</div>${zipSpending(zip)}`,
           )
         : note("We don’t have that ZIP code. Check the number, or search by name, city or county.");
       const at = (p) =>
@@ -932,7 +932,7 @@ function choose(id, c) {
 const yourVote = (v) =>
   `<div id="yours" class="yours"><h3>How would you vote?</h3><div class="tools">${["Y", "N"].map((c) => btn(names[c], `choose('${v.id}','${choice[v.id] === c ? "" : c}')`, choice[v.id] === c ? "active" : "", `aria-pressed="${choice[v.id] === c}"`)).join("")}</div><small>Stays on this device. It is never sent or counted anywhere. ${choice[v.id] ? "Select your choice again to clear it." : ""}</small></div>`;
 function voteSource(key) {
-  if (key === "119") return "VoteGA, House Clerk and U.S. Senate, 119th Congress";
+  if (+key > 118 && +key < 200) return `VoteGA, House Clerk and U.S. Senate, ${key}th Congress`;
   if (/^11[5-8]$/.test(key)) return "UCLA Voteview, " + key + "th Congress";
   return "VoteGA, Georgia General Assembly, " + key.replace("-", "–") + " session";
 }
@@ -1083,7 +1083,7 @@ const special = {
       .join("")}</div>${note("To see whether someone’s position changed, search a topic in " + pageLink("votes", "Votes") + " and read the motions across years. Bills with similar titles can say different things.")}`,
   fix: () =>
     `<p class="lead">Tell us what is wrong, which record it is on, and link to public evidence. Corrections are public on GitHub, so leave out personal information. You will review it before it is posted.</p><label class="field"><span>What needs correcting?</span><textarea id="issue" rows="6"></textarea></label><div class="tools">${btn("Continue on GitHub", `window.open('https://github.com/bmanwithab/Political_Accountability/issues/new?title=Record+correction&body='+encodeURIComponent(val('issue')),'_blank','noopener')`, "primary")}${btn("Save a copy", `download('correction.txt',val('issue'),'text/plain')`)}</div><section><h2>Corrections made</h2><div class="rows">${corrections.map(([d, t, s]) => row(day(d), t, esc(s))).join("")}</div></section>`,
-  sources: () => `<div class="prose"><p class="lead">Snapshot dated December 27, 2026, covering 2017 to 2026. Each source has its own cutoff.</p>
+  sources: () => `<div class="prose"><p class="lead">Snapshot dated December 27, 2026, covering votes since 2017. ${updatedNote()} Each source has its own cutoff.</p>
  <h2>How we keep it fair</h2><p>Every official gets the same page order, formulas, labels and colors, whatever their party. A section appears whenever we hold records for it. Parties appear in alphabetical order. Lists of officials are alphabetical by displayed name. We infer nothing about anyone’s race, motives or district opinion.</p>
  <h2>How we count</h2>
  <h3>Overall participation score</h3><p>Out of 100. Yea and nay votes divided by all eligible votes, which are yea, nay, present and not voting. Excused, missing, paired and announced votes and elections of a speaker are left out. It measures voting activity. It says nothing about effectiveness or integrity. Promises, money and issues stay as separate rows on the scorecard, because blending them would mean choosing whose priorities count more.</p>
@@ -1101,8 +1101,11 @@ const special = {
  <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills, sponsors and vetoes cover the 2025–26 regular session only.</p>
  <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>
  <p><b>Officials.</b> Party and district on a dashboard reflect the latest listing. Votes use the matching session. ZIP matches use 2023 district maps. Five people who moved from the legislature to another office have both records joined by hand. Other listings that share a name are kept apart.</p>
- <p><b>Money.</b> FEC summaries span five cycles and link to officials by FEC ID only. Several campaign records for one person are shown separately, because money moved between them would be counted twice. Stock trades cover five filers. Georgia donations, lobbying and personal finances are only in the ${pageLink("ethics", "official databases")}.</p>
- <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. We hold no named donors, lobbying links or scored promises.</p>
+ <p><b>Money.</b> FEC summaries span five cycles and link to officials by FEC ID only. Several campaign records for one person are shown separately, because money moved between them would be counted twice. Stock trades cover five filers. Georgia state donations, lobbying and personal finances are only in the ${pageLink("ethics", "official databases")}.</p>
+ <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. Georgia’s state donor and lobbyist reports have no public bulk file we could find, so we link to the official search instead.</p>
+ ${updateLog()}
+ <h3>Money and influence</h3><p>Committee gifts are FEC transaction types 24K and 24Z. Outside spending is types 24E and 24A. Lobbyist giving is matched by the official’s name on LD-203 reports. House filings are matched by name and state. Senate filings are not listed, because each reader must accept the Senate’s terms first.</p>
+ <h3>Voting attendance</h3><p>Days with at least one recorded vote in the member’s chamber, and how many of those days the member voted or answered present.</p>
  <h2>Where the records come from</h2><p>VoteGA.org, adapted, filtered, joined and compressed under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Its sources include the Georgia General Assembly, Secretary of State, Governor, local offices, Clerk of the House, Senate, Congress.gov and Kadoa. ZIP data uses Georgia reapportionment plans, Census blocks, HUD–USPS and USPS. Portrait credits appear on dashboards. Media rights stay with their owners.</p>
  <p>Lewis, Jeffrey B., Keith Poole, Howard Rosenthal, Adam Boche, Aaron Rudkin, and Luke Sonnet (2026). ${link("https://voteview.com/", "Voteview: Congressional Roll-Call Votes Database")}. Campaign totals come from the Federal Election Commission.</p>
  <div class="links">${link("https://www.votega.org/", "VoteGA")}${link("https://www.legis.ga.gov/", "Georgia General Assembly")}${link("https://gov.georgia.gov/", "Governor’s office")}${link("https://sos.ga.gov/elections-division", "Georgia elections")}${link("https://clerk.house.gov/Votes", "U.S. House votes")}${link("https://www.senate.gov/legislative/votes_new.htm", "U.S. Senate votes")}${link("https://bioguide.congress.gov/", "Congressional biographies")}${link("https://voteview.com/articles/data_help_votes", "Vote codes")}${link("https://www.fec.gov/campaign-finance-data/all-candidates-file-description/", "FEC field guide")}${link("https://www.congress.gov/help/legislative-glossary", "Congress glossary")}${pageLink("fix", "Report a correction")}</div></div>`,
@@ -1119,6 +1122,8 @@ function prepare() {
     p.n = p.n.replace(/\s+/g, " ").replace(/(,? Jr\.)( Jr\.)+$/, "$1").trim();
     p.d = p.d.trim();
   }
+  const newest = Math.max(...D.votes.map((v) => +v.t.slice(0, 4)));
+  years = Array.from({ length: newest - 2016 }, (_, i) => String(newest - i));
   D.votes.sort((a, b) => b.t.localeCompare(a.t) || b.b.localeCompare(a.b) || b.r - a.r);
   // A member with votes in a session must appear on its roster. Two House members are missing from
   // the source’s 2025–26 list, so carry their previous listing in that chamber forward.
@@ -1153,7 +1158,9 @@ async function start() {
     R = await unpack(Uint8Array.from(atob(recordChunk), (x) => x.charCodeAt(0)));
     D = data;
     P = D.people;
+    await loadLive();
     prepare();
+    $("asof").textContent = updatedNote() || $("asof").textContent;
     render();
   } catch (e) {
     console.error(e);

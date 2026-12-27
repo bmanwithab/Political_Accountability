@@ -5,13 +5,11 @@ set -eu
 out=${VOICE_CONF:-/etc/nginx/voice.conf}
 url=${VOICE_URL:-}
 url=${url%/}
-if [ -z "$url" ]; then
-    echo 'location /voice/ { return 204; }' >"$out"
-    exit 0
-fi
+echo 'location /voice/ { return 204; }' >"$out"
+[ -n "$url" ] || exit 0
 if ! printf '%s' "$url" | grep -Eqx 'https?://[A-Za-z0-9._-]+(:[0-9]+)?'; then
-    echo "VOICE_URL must look like http://name:8091" >&2
-    exit 1
+    echo "VOICE_URL must look like http://name:8091. Voting stays closed." >&2
+    exit 0
 fi
 # Look the name up while running, so the site still starts when the service is down.
 dns=$(awk '$1 == "nameserver" { print ($2 ~ /:/ ? "[" $2 "]" : $2); exit }' /etc/resolv.conf)

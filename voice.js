@@ -13,7 +13,8 @@ async function loadVoice() {
   } catch {
     return; // The records work without the voting service.
   }
-  if (D && !detail.open) refresh();
+  // Redraw what is already on screen, but not a list someone may be searching.
+  if (opened && !detail.open && !lists[route]) refresh();
 }
 addEventListener("load", loadVoice);
 
