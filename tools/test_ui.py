@@ -23,6 +23,8 @@ with sync_playwright() as w:
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
     ev = p.evaluate
+    # The tests set their own findings, so they don't depend on the research service.
+    p.route("**/findings.json", lambda route: route.fulfill(json=[]))
 
     def open_at(h):
         p.goto("about:blank")
@@ -80,7 +82,7 @@ with sync_playwright() as w:
         assert ev("D.votes.every(v => Object.keys(v.v).every(id => P[id].h.some(h => parseInt(h[0]) === sessionStart(v) && h[1] === v.b)))")
 
         # Every single dashboard renders with the same section order and no template leaks.
-        bad = ev("""() => { const order = ['score','votes','patterns','bills','orders','local','money','election','background'], bad = [];
+        bad = ev("""() => { const order = ['score','votes','patterns','changes','voice','bills','orders','local','money','moneyvotes','election','background'], bad = [];
           for (const p of all) { state = {}; const html = dashboard(p).replace(/data:image[^"]+/g, ''),
             keys = [...html.matchAll(/id="s-(\\w+)"/g)].map(m => order.indexOf(m[1]));
             if (keys.some((k, i) => k < 0 || (i && k <= keys[i - 1]))) bad.push(p.id + ' order');
@@ -95,6 +97,20 @@ with sync_playwright() as w:
         # Position changes really contain both votes on one measure in one session.
         assert ev("""all.every(p => changedVotes(p).every(a => new Set(a.map(v => castBy(p, v))).size === 2
           && new Set(a.map(v => v.b + v.k + norm(v.docs[0][0]))).size === 1))""")
+        # Both ways of counting changes agree, and each kind follows its rule.
+        assert ev("""() => { const a = { same: 0, later: 0, step: 0 }, b = { ...a };
+          for (const x of allChanges()) a[x.kind] += x.who.length;
+          for (const p of all.filter(listed)) { const f = voteChanges(p); for (const k in f) b[k] += f[k].length }
+          return a.same > 100 && JSON.stringify(a) === JSON.stringify(b) }""")
+        kinds = ev("""() => { const v = (q, y, k = 's1') => ({ q, y, k, t: k + y }), f = (...a) => changeKind(a, x => x.y), g = (...a) => acrossSessions(a, x => x.y).length;
+          return [f(v('PASSAGE','Y'), v('PASSAGE','N')), f(v('PASSAGE','Y'), v('AGREE TO HOUSE SUBSTITUTE','N')), f(v('PASSAGE BY SUBSTITUTE','Y'), v('PASSAGE BY SUBSTITUTE','N')),
+            f(v('PASSAGE','Y'), v('PASSAGE','Y')), g(v('PASSAGE','Y'), v('PASSAGE','N','s2')), g(v('PASSAGE','Y'), v('PASSAGE','N'))] }""")
+        assert kinds == ["same", "step", "step", "", 2, 0], kinds
+        assert ev("['Remove from Local Calendar', 'ADOPTION OF THE COMMITTEE SUBSTITUTE', 'ADOPTION BY SUBSTITUTE'].map(q => guide({ q })[3])") == ["step", "step", "final"]
+        # Donor topics: every group has a test, and nobody without sorted gifts gets a figure.
+        assert ev("Object.values(donorGroups).every(([, , t]) => t instanceof RegExp || issueNames[t])")
+        assert ev("Object.values(donorGroups).every(([, , t]) => D.votes.some(v => v.b.startsWith('US') && isFinal(v) && onTopic(v, t)))")
+        assert ev("all.every(p => moneyVotes(p).startsWith(giftNote) && !moneyVotes(p).includes('class=\"gift\"'))")
         # Issue matching covers a fair share of final votes and skips nominations.
         assert ev("D.votes.filter(v => guide(v)[3] === 'nominee').every(v => !issuesOf(v).length)")
         assert ev("(a => a.filter(v => issuesOf(v).length).length / a.length)(D.votes.filter(isFinal))") > 0.4
@@ -118,7 +134,7 @@ with sync_playwright() as w:
         assert ev("Math.abs(document.querySelector('#s-money').getBoundingClientRect().top) < 220")
 
         # Scorecard jumps, issue filter, Congress bills, vetoes and AI summaries.
-        assert p.locator("#s-score dt").count() == 12 and p.locator("#s-bills .row").count() == 24
+        assert p.locator("#s-score dt").count() == 13 and p.locator("#s-bills .row").count() == 24
         p.locator("#s-patterns .issue").first.click()
         assert ev("state.lens === 'final' && !!val('vi')") and p.locator("#theirvotes .vote").count()
         p.select_option("#vi", "")
@@ -224,6 +240,26 @@ with sync_playwright() as w:
         ev("closeDetail()")
         p.wait_for_timeout(200)
 
+        # Bill pages: both sides, votes and gaps. An unknown bill explains itself.
+        go("#bills?q=SB+68")
+        p.get_by_text("What it means for you", exact=True).first.click()
+        p.wait_for_timeout(150)
+        assert text("h1") == "SB 68" and p.locator("blockquote").count() == 4 and p.locator("main .vote").count() == 4
+        assert "SB 68" in p.title() and "written by ai" in text("main").lower()
+        go("#bill?id=HB+111&s=2025-2026")
+        assert "$869 million" in text("main") and p.locator('main a[href*="opb.georgia.gov"]').count() == 1
+        go("#bill?id=HB+1&s=2025-2026")
+        assert "not collected statements from both sides" in text("main") and not p.locator("blockquote").count()
+        go("#bill?id=HB+99999&s=2025-2026")
+        assert "couldn’t find" in text("h1") and p.locator("main .row").count() >= 8
+        bad = ev("""() => D.bills.filter(b => { args = new URLSearchParams({ id: b[0], s: '2025-2026' });
+            return /undefined|NaN|\\[object|>null/.test(billPage()) }).map(b => b[0])""")
+        assert not bad, bad[:10]
+        # Session dates: second Monday in January, whatever the year starts on.
+        assert ev("['2026-12-27','2027-01-11','2027-01-12','2028-02-01'].map(convening)") == ["2027-01-11", "2027-01-11", "2028-01-10", "2029-01-08"]
+        go("#now")
+        assert "How to comment before the vote" in text("main")
+
         # Common ground, including a single-party delegation and voting partners.
         go("#unity")
         for ch in ["GA House", "GA Senate", "US House", "US Senate"]:
@@ -308,6 +344,113 @@ with sync_playwright() as w:
         go("#votes?q=armas")
         assert ev("items.length") == 0
 
+        # Ballot guide: ZIP search, side by side, one set of rows for everyone, no guessed identities.
+        p.get_by_role("link", name="Candidates side by side").first.click()
+        p.wait_for_selector(".faceoff")
+        assert "District 151" in text("main h2") and "went to a runoff" in text("main")
+        go("#ballot")
+        p.fill("#bzip", "30281")
+        p.get_by_role("button", name="Show my races").click()
+        p.wait_for_timeout(150)
+        assert "q=30281" in p.url and "U.S. House, District 13" in text("main") and "District 116" in text("main")
+        go("#ballot?c=2026-11-03|Lieutenant Governor|")
+        assert p.locator(".names h2").all_inner_texts() == ["Greg Dolezal", "Josh McLaurin"]
+        assert p.locator(".faceoff a", has_text="Full dashboard").count() == 2
+        go("#ballot?c=nothing")
+        assert "couldn’t find that race" in text("main")
+        bad = ev("""() => D.elections.filter(x => !isMeasure(x)).filter(x => {
+          const c = pastContest(x), html = contestPage(c).replace(/data:image[^"]+/g, '');
+          return /undefined|NaN|\\[object|>null/.test(html) || c.candidates.length !== x[4].length
+            || c.candidates.some(k => k.id && !P[k.id]) }).map(pastKey)""")
+        assert not bad, bad[:10]
+
+        # Reviewed findings. A name that no longer matches the office holder must not show.
+        go("#official?id=O000174")
+        assert not p.locator("#s-findings").count()
+        ev("""() => {
+          const f = (id, more) => ({ id, official: 'O000174', name: 'Jon Ossoff', kind: 'fact', claim: 'Claim ' + id, quote: 'A <b>quote</b>',
+            url: 'https://www.senate.gov/x', title: 'Page', date: '2022-05-01', retrieved: '2026-12-27', approved: '2026-12-27', ...more });
+          const promise = { kind: 'promise', asked: '2026-12-01', response: '' };
+          findings = [f(1, { ...promise, outcome: 'kept', evidence: [f(2)] }), f(3, { ...promise, outcome: '', evidence: [] }), f(4),
+            f(5, { name: 'Someone Else', claim: 'WRONG PERSON' }), f(6, { ...promise, official: 'ga-governor', name: 'Someone Else', claim: 'WRONG PERSON', outcome: '', evidence: [] })];
+          refresh();
+        }""")
+        assert p.locator("#s-findings .promise").count() == 2 and p.locator("#s-findings blockquote b").count() == 0
+        assert "2 promises found" in text("#s-score") and "Kept: 1. Not rated: 1." in text("#s-score")
+        assert "WRONG PERSON" not in text("main")
+        go("#claims")
+        assert p.locator("main .promise").count() == 2 and "WRONG PERSON" not in text("main")
+        go("#official?id=ga-governor")
+        assert not p.locator("#s-findings").count()
+        ev("findings = []")
+
+        # Claim lookup: people, years, bills and topics are read from plain words, with no verdict.
+        def check(q, id=""):
+            go("#home")
+            ev("([q, id]) => go('check', q, '', '', id)", [q, id])
+            p.wait_for_timeout(120)
+            return ev("""() => ({ who: state.claim.person?.n ?? null, options: state.claim.who.list.length, final: state.found.final.map(x => x[0].docs[0][1]),
+              years: state.claim.years, bills: state.claim.bills })""")
+        for who in ("Buddy Carter", "Jon Ossoff"):
+            got = check(f"Did {who} vote for the Laken Riley Act?")
+            assert got["who"] == who and set(got["final"]) == {"Laken Riley Act"}, got
+        assert "Records" not in text("h1") and p.locator("#claim").input_value().startswith("Did Jon")
+        got = check("ossoff's vote on H.R. 1 in 2025")
+        assert (got["who"], got["bills"], got["years"][0]) == ("Jon Ossoff", ["hr1"], "2025"), got
+        got = check("Scott voted for the CARES Act")
+        assert got["who"] is None and got["options"] > 2 and "Did you mean" in text(".reading")
+        p.locator(".reading .tools a", has_text="Austin Scott").click()
+        p.wait_for_timeout(150)
+        assert ev("state.claim.person.n") == "Austin Scott"
+        got = check("Hank Johnson voted for the PACT Act")
+        assert set(got["final"]) == {"Honoring our PACT Act"}, got
+        check("Jon Ossoff voted for the American Health Care Act")
+        assert "We hold no vote by them" in text("main")
+        check("Lucy McBath voted for the Inflation Reduction Act")  # "Reduction Act" alone must not count
+        assert ev("state.claim.act") == "" and "try its bill number" in text(".reading")
+        assert check("Price transparency for hospitals")["who"] is None
+        assert check("Jon Ossoff and hemp", "any")["who"] is None
+        check("Brad Raffensperger owns a zeppelin")
+        assert "does not make the claim true or false" in text("main")
+        check("Buddy Carter trades stocks")
+        assert "reported transaction" in text("main")
+        check('<img src=x onerror="window.hacked=1"> Ossoff gun')
+        assert not p.locator("#page img[src=x]").count() and not ev("window.hacked")
+        go("#official?id=C001103")
+        p.locator(".banner a", has_text="Check a claim").click()
+        p.wait_for_selector("#claim")
+        p.fill("#claim", "voted on hemp")
+        p.keyboard.press("Enter")
+        p.wait_for_selector(".reading")
+        assert ev("state.claim.person.id") == "C001103" and "q=voted" in p.url
+
+        # Position changes: votes on the dashboard, one entry per bill on the page, and reviewed statements.
+        go("#official?id=" + ev("all.find(p => p.n === 'Nan Orrock').id"))
+        for k in ("same", "step"):
+            p.locator(f'#changeset [data-k="{k}"]').click()
+            assert ev("""[...document.querySelectorAll('#theirchanges .timeline')].every(t => new Set([...t.querySelectorAll('.pill')].map(x => x.textContent)).size === 2)""")
+        assert "no explanation from the official on file" in text("#theirchanges")
+        go("#changes")
+        p.wait_for_selector("#allchanges .change")
+        p.locator("#allchanges summary").first.click()
+        assert p.locator("#allchanges .switchers a").first.is_visible()
+        p.fill("#cq", "SB 8")
+        assert ev("[...document.querySelectorAll('#allchanges .bill')].every(x => x.textContent === 'SB 8')") and "q=SB+8" in p.url
+        ev("""() => {
+          const f = (id, more) => ({ id, official: 'O000174', name: 'Jon Ossoff', kind: 'position', claim: 'Statement ' + id, quote: 'Words <i>here</i>',
+            url: 'https://www.senate.gov/x', title: 'Page', date: '2024-05-01', retrieved: '2026-12-27', approved: '2026-12-27', ...more });
+          findings = [f(1, { topic: 'Test issue', asked: '2026-12-01', response: 'Our reason', earlier: f(2, { date: '2020-05-01' }) }), f(3), f(4, { kind: 'fact', claim: 'Explained the vote on S. 5', date: '2025-02-01' })];
+        }""")
+        go("#official?id=O000174")
+        assert text("#s-changes .timeline").index("Statement 2") < text("#s-changes .timeline").index("Statement 1")
+        assert "Our reason" in text("#s-changes") and not p.locator("#s-changes blockquote i").count()
+        assert "Statement 3" in text("#s-findings") and "Statement 1" not in text("#s-findings")
+        assert ev("explanations(P.O000174, D.votes.filter(v => v.docs[0][0] === 'S. 5' && v.k === '119')).length") == 1
+        assert ev("explanations(P.O000174, D.votes.filter(v => v.docs[0][0] === 'S. 5' && v.k !== '119')).length") == 0
+        go("#changes")
+        assert "Test issue" in text("main")
+        ev("findings = []")
+
         # Mobile menu.
         p.set_viewport_size({"width": 390, "height": 844})
         p.locator("#menu").click()
@@ -320,6 +463,22 @@ with sync_playwright() as w:
         money = text("#s-money")
         for said in ("FIRST PAC", "$7,500", "EMORY UNIVERSITY", "Outside spending against", "Stock trade report", "FIRST LOBBY LLC"):
             assert said in money, said
+        # Donor industries beside votes. The fixture's gifts are listed in tools/test_updates.py.
+        assert ev("giftsIn(P.C001103, 2026).industries.health[0]") == 7500
+        assert "does not prove influence" in text("#s-moneyvotes .note") and "Quote" not in text("#gifts .gift")
+        gift = p.locator('#gifts .gift[data-k="health"]')
+        assert "$7,500" in gift.inner_text() and "Typical Georgia member of the U.S. House: $7,500" in gift.inner_text()
+        gift.locator("summary", has_text="Read the votes").click()
+        p.wait_for_timeout(150)
+        assert gift.locator(".vote").count() == ev("topicVotes(P.C001103, 'health', 2026).length")
+        assert ev("topicVotes(P.C001103, 'health', 2026).every(v => /^202[56]/.test(v.t) && isFinal(v) && issuesOf(v).includes('health'))")
+        assert "Not sorted" in text("#gifts") and "from people who work for 1 listed employer" in text('#gifts .gift[data-k="education"]')
+        ev("() => { const g = live.money.givers.C001103; g[2024] = { ...g[2026] }; refresh() }")
+        p.locator('#giftcycles [data-k="2024"]').click()
+        assert "2023 and 2024" in text("#gifts")
+        go("#official?id=O000174")
+        assert "Typical Georgia member" not in text("#gifts")  # two senators are too few for a median
+        go("#official?id=C001103")
         assert "Top committee: FIRST PAC" in text("#s-score") and "20 filings" in text("#s-score")
         assert ev("P.O000174.votes.some(v => v.k === '120') && P.O000174.h.some(h => parseInt(h[0]) === 2027)")
         assert ev("years[0] === '2028' && sessionStart(D.votes.find(v => v.k === '2028 special')) === 2027")
@@ -342,9 +501,30 @@ with sync_playwright() as w:
         go("#sources")
         assert "Automatic updates" in text("main") and "Clerk of the U.S. House" in text("main") and "secret" not in text("main")
         assert "last updated" in text("footer")
+        # A session under way: what is waiting, hearings, and a page for a new bill.
+        p.clock.set_fixed_time("2027-01-15T15:00:00Z")
+        go("#now")
+        p.wait_for_selector("#nlist .row")
+        said = text("main")
+        assert "Legislative day 5 of 40" in said and "Mar 5, 2027" in said and "must act by Jan 20, 2027" in said
+        assert "Senate Committee on Finance" in said and "2:00 PM" in said and "CANCELLED" not in said
+        assert text("#ncount") == "4 results" and "<b>measure</b>" in said
+        assert p.locator("#nlist .row").count() == 4 and "HR 3" not in p.locator("section", has_text="Waiting for a floor vote").first.inner_text()
+        p.select_option("#nk", "committee")
+        assert text("#ncount") == "1 result" and "s=committee" in p.url
+        go("#now?id=90060")
+        assert text("#ncount") == "4 results"
+        go("#bill?id=HB+2&s=2027-2028")
+        said = text("main")
+        assert "local measure for Baker County" in said and "House committee on Ways & Means" in said and p.locator(".path li").count() == 6
+        go("#bill?id=SB+3EX&s=2026-ss")
+        assert p.locator("blockquote").count() == 2 and "How to comment" not in text("main")
+        # The same bill number in another session is a different bill.
+        go("#bill?id=HB+1&s=2025-2026")
+        assert "Pediatric Health Safe Storage" in text("main") and "How to comment" not in text("main")
         for width in (360, 1280):
             p.set_viewport_size({"width": width, "height": 900})
-            for h in ("official?id=C001103", "community?q=Appling+County", "sources", "people?q=30230"):
+            for h in ("now", "bill?id=HB+2&s=2027-2028", "official?id=C001103", "community?q=Appling+County", "sources", "people?q=30230"):
                 go("#" + h)
                 assert ev("document.documentElement.scrollWidth <= innerWidth"), (h, width)
         bad = ev("""() => all.filter(p => { state = {}; return /undefined|NaN|\\[object|>null/.test(dashboard(p).replace(/data:image[^"]+/g, '')) }).map(p => p.id)""")

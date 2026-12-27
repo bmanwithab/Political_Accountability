@@ -1,0 +1,45 @@
+{
+  "checked": "2026-12-27",
+  "elections": [
+    { "date": "2027-03-16", "kind": "Special elections", "register": "2027-02-16", "runoff": "2027-04-13" },
+    { "date": "2027-06-15", "kind": "Special elections", "register": "2027-05-17", "runoff": "2027-07-13" },
+    { "date": "2027-09-21", "kind": "Special elections", "register": "2027-08-23", "runoff": "2027-10-19" },
+    { "date": "2027-11-02", "kind": "City elections and special elections", "register": "2027-10-04", "runoff": "2027-11-30" }
+  ],
+  "source": "https://www.cobbcounty.gov/elections/voting/elections-calendar",
+  "sourceName": "Cobb County Elections, 2027 calendar",
+  "contests": [
+    {
+      "id": "colquitt-commission-4-2027",
+      "date": "2027-03-16",
+      "office": "Colquitt County Commission, District 4",
+      "city": "",
+      "county": "Colquitt",
+      "about": "Fills the rest of a term. The seat has been open since October 23, 2026.",
+      "opens": "2027-01-11",
+      "closes": "2027-01-13",
+      "source": "https://moultrieobserver.com/2026/12/18/qualifying-for-county-commission-special-election-will-be-in-january/",
+      "sourceName": "The Moultrie Observer, December 18, 2026"
+    },
+    {
+      "id": "stockbridge-mayor-2027",
+      "date": "2027-03-16",
+      "office": "Mayor of Stockbridge",
+      "city": "Stockbridge",
+      "county": "Henry",
+      "about": "Fills the rest of a term that ends December 31, 2029.",
+      "opens": "2027-01-11",
+      "closes": "2027-01-15",
+      "source": "https://www.prnewswire.com/news-releases/city-of-stockbridge-announces-march-16-2027-mayoral-special-election-302954557.html",
+      "sourceName": "City of Stockbridge, December 1, 2026"
+    }
+  ],
+  "questions": [
+    "Why are you running for this office, and what experience would you bring to it?",
+    "What are the first three things you would work on, and how could residents tell whether you succeeded?",
+    "What would you change about how this office raises or spends public money, if anything?",
+    "Name one recent decision by this office that you support and one that you would have made differently. Why?",
+    "How would you share your decisions with the public and hear from people who disagree with you?",
+    "Do you have any jobs, investments or family ties that could conflict with this office? How would you handle them?"
+  ]
+}

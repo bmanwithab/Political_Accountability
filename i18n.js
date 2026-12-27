@@ -6,7 +6,7 @@ const language = { on: false, exact: new Map(), patterns: [], cache: new Map(), 
 const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   monthsEs = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const dateText = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) \\d{1,2}, \\d{4}",
-  numberText = "\\d[\\d,]*(?:\\.\\d+)?";
+  numberText = "\\d+(?:,\\d{3})*(?:\\.\\d+)?";
 const changing = () => new RegExp(`(\\{\\w+\\})|(${dateText})|(${numberText})`, "g");
 const literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function spanishDate(s) {

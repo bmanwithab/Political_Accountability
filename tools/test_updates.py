@@ -9,7 +9,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 tmp = Path(tempfile.mkdtemp())
-os.environ.update(LIVE_DIR=sys.argv[1] if len(sys.argv) > 1 else str(tmp / "live"), STATE_DIR=str(tmp / "state"), FEC_API_KEY="secret-key")
+os.environ.update(LIVE_DIR=sys.argv[1] if len(sys.argv) > 1 else str(tmp / "live"), STATE_DIR=str(tmp / "state"), FEC_API_KEY="secret-key", OPENSTATES_API_KEY="secret-state-key")
 spec = importlib.util.spec_from_file_location("update", root / "updates/update.py")
 u = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(u)
@@ -58,7 +58,7 @@ def fec(name):
     if file.startswith("weball"):
         return zipped("weball.txt", "\n".join([bar(30, c0=f"H0GA{i:05}", c1="TEST, NAME", c4="REP", c5=1000, c7=900, c17=400, c18="GA", c27="09/30/2026") for i in range(60)] + [bar(30, c0="H0TX00001", c18="TX")]))
     if file.startswith("cm"):
-        return zipped("cm.txt", bar(15, c0="C1", c1="FIRST PAC", c13="FIRST CO") + "\n" + bar(15, c0="C2", c1='QUOTE " PAC', c13="NONE"))
+        return zipped("cm.txt", bar(15, c0="C1", c1="FIRST PAC", c13="FIRST HOSPITAL CO") + "\n" + bar(15, c0="C2", c1='QUOTE " PAC', c13="NONE"))
     if file.startswith("cn"):
         return zipped("cn.txt", bar(15, c0="H0GA00000", c9="C9"))
     gifts = []
@@ -72,9 +72,51 @@ def fec(name):
     return zipped("itpas2.txt", "\n".join(gifts))
 
 
-def answer(url, body):
+def measure(number, title, kind, label, chamber="lower", steps=(), sponsor=90060, **more):
+    """One Georgia bill as VoteGA publishes it."""
+    steps = [list(x) for x in steps] + [["ahead", "—", ""]] * (6 - len(steps))
+    return dict(dict(
+        identifier=number, title=title, abstract="A BILL to be entitled an Act to amend Title 48 of the O.C.G.A., so as to test; to provide for related matters; and for other purposes.",
+        legislationType="GEN", chamber=chamber, status="Filed", statusDate="2027-01-14T10:00:00", billUrl="https://www.legis.ga.gov/legislation/1", textUrl="https://www.legis.ga.gov/api/legislation/document/20272028/1",
+        sponsors=[dict(name="New Member", primary=True, legisGaGovId=sponsor)], committees=[dict(chamber=chamber, name="Ways & Means")], stage=dict(kind=kind, label=label, steps=steps),
+    ), **more)  # fmt: skip
+
+
+def meeting(name, start, bills):
+    return dict(name=name, status="tentative", start_date=start, all_day=False, location=dict(name="State Capitol, 450 CAP, 206 Washington St SW, Atlanta, GA 30334"),
+                agenda=[dict(related_entities=[dict(name=b, entity_type="bill") for b in bills])], documents=[dict(links=[dict(url="https://www.legis.ga.gov/agenda.pdf")])])  # fmt: skip
+
+
+DAYS = [[1, "2027-01-11"], [5, "2027-01-15"], [6, "2027-01-25"], [28, "2027-03-05"], [40, "2027-04-02"]]
+NOW_BILLS = dict(
+    metadata=dict(legislativeCalendar=dict(lower=DAYS, upper=DAYS)),
+    bills=[
+        measure("HB 1", "Income tax; test measure", "floor", "Awaiting House vote", steps=[["done", "Ways & Means", "Reported Jan 14, 2027"], ["current", "Awaiting House vote", ""]]),
+        measure("HB 2", "Baker County; board of education; test <b>measure</b>", "committee", "In House Ways & Means", steps=[["current", "Ways & Means", "Referred Jan 13, 2027"]]),
+        measure("SB 7", "Schools; test measure", "governor", "Sent to Governor", "upper", stage=dict(kind="governor", label="Sent to Governor · must act by Jan 20, 2027", governorDeadline="2027-01-20", steps=[["done", "Education", ""]] * 5 + [["current", "On the Governor's desk", ""]])),
+        measure("HR 3", "Test person; commend", "floor", "Awaiting House adoption", legislationType="PRIV"),
+    ],
+)
+
+
+def answer(url, body, headers={}):
     p = urllib.parse.urlsplit(url)
     path, q = p.path, dict(urllib.parse.parse_qsl(p.query))
+    if path.endswith("ga-legislation/main/latest.json"):
+        return dict(biennium="2027-2028", sessions=[dict(slug="2027-2028", name="2027-2028 Regular Session", files=dict(bills="bills-now.json"))],
+                    earlierBienniums=[dict(biennium="2025-2026", sessions=[dict(slug="2025-2026", files=dict(bills="never.json")), dict(slug="2026-ss", name="2026 Special Session", files=dict(bills="bills-ss.json"))]),
+                                      dict(biennium="2023-2024", sessions=[dict(slug="2023-2024", files=dict(bills="never.json"))])])  # fmt: skip
+    if path.endswith("bills-now.json"):
+        return NOW_BILLS
+    if path.endswith("bills-ss.json"):
+        return dict(metadata=dict(legislativeCalendar=dict(lower=[[1, "2026-06-17"]], upper=[[1, "2026-06-17"]])), bills=[measure("SB 3EX", "Election Equipment Specifications and Standards Committee; establish", "signed", "Signed", "upper")])
+    if p.hostname == "v3.openstates.org":
+        assert headers == {"X-API-KEY": "secret-state-key"} and q["after"] == "2027-01-15"
+        return dict(pagination=dict(max_page=1), results=[
+            meeting("Senate Committee on Finance", "2027-01-20T19:00:00+00:00", ["SB 7", "HB 1"]),
+            meeting("House Judiciary - CANCELLED", "2027-01-20T19:00:00+00:00", []),
+            meeting("Joint Appropriations", "2027-07-20T13:30:00+00:00", []),
+        ])  # fmt: skip
     if path.endswith("ga-legislators/main/latest.json"):
         return dict(biennium="2027-2028", sessions=[dict(slug="2027-2028", files=dict(votes="v.json")), dict(slug="2028-ss", files=dict(votes="s.json"))])
     if path.endswith("ga-legislators/main/data/all.json"):
@@ -146,7 +188,7 @@ def answer(url, body):
 
 def fake(url, body=None, headers={}, limit=0):
     u.check(url)
-    got = answer(url, body)
+    got = answer(url, body, headers)
     if got is None:
         raise urllib.error.HTTPError(url, 404, "Not found", {}, None)
     return io.BytesIO(got if isinstance(got, bytes) else json.dumps(got).encode())
@@ -175,10 +217,110 @@ assert len(got["2027-2028~1"]["docs"]) == 2 and got["2027-2028~1"]["v"] == {"900
 assert "vote_120_1_00001" in got["120~S120_1_00001"]["u"]
 
 g = live["money"]["givers"]["C001103"]["2026"]
-assert g["gave"] == [["FIRST PAC", "FIRST CO", 7500, "C1"], ['QUOTE " PAC', "NONE", 100, "C2"]], g  # memo line left out
+assert g["gave"] == [["FIRST PAC", "FIRST HOSPITAL CO", 7500, "C1"], ['QUOTE " PAC', "NONE", 100, "C2"]], g  # memo line left out
 assert g["for"][0][2] == 300 and g["against"][0][2] == 700 and g["gaveAll"] == [2, 7600]
 assert [e[0] for e in g["employers"]] == ["EMORY UNIVERSITY"]
+assert g["industries"] == {
+    "health": [7500, 1, [["FIRST PAC", "FIRST HOSPITAL CO", 7500, "C1"]]], "unsorted": [100, 1, [['QUOTE " PAC', "NONE", 100, "C2"]]],
+}, g  # fmt: skip
+assert g["jobs"] == {"education": [800, 1, [["EMORY UNIVERSITY", 800]]]}
 assert len(live["money"]["rows"]) == 60
+
+# Industry rules, checked against names as committees and employers write them.
+for line in """
+health|AMERICAN HOSPITAL ASSOCIATION PAC
+health|BLUE CROSS AND BLUE SHIELD OF GEORGIA
+health|AMERICAN ASSOCIATION OF ORTHODONTISTS PAC
+health|ELEVANCE HEALTH INC PAC
+health|NATIONAL COMMUNITY PHARMACISTS ASSOCIATION PAC
+finance|AFLAC INCORPORATED POLITICAL ACTION COMMITTEE
+finance|CREDIT UNION LEGISLATIVE ACTION COUNCIL
+finance|AMERICAN BANKERS ASSOCIATION PAC (BANKPAC)
+finance|AMERICAN COUNCIL OF LIFE INSURERS PAC
+finance|TRUIST FINANCIAL CORPORATION PAC
+finance|NEW YORK LIFE INSURANCE COMPANY PAC
+finance|ERNST & YOUNG PAC
+finance|EMPLOYEES OF NORTHWESTERN MUTUAL PAC
+finance|INVESTMENT COMPANY INSTITUTE PAC
+housing|NATIONAL ASSOCIATION OF REALTORS PAC
+housing|BUILD PAC OF THE NATIONAL ASSOCIATION OF HOME BUILDERS
+housing|ASSOCIATED BUILDERS AND CONTRACTORS, INC. PAC
+housing|VULCAN MATERIALS COMPANY PAC
+farm|AMERICAN CRYSTAL SUGAR COMPANY PAC
+farm|GEORGIA FARM BUREAU FEDERATION INC FEDERAL IMPACT FUND
+farm|THE COCA-COLA COMPANY NONPARTISAN COMMITTEE FOR GOOD GOVERNMENT
+farm|NATIONAL BEER WHOLESALERS ASSOCIATION PAC
+farm|FARM CREDIT COUNCIL PAC
+farm|NATIONAL COTTON COUNCIL COMMITTEE FOR THE ADVANCEMENT OF COTTON
+farm|NATIONAL CHICKEN COUNCIL PAC
+farm|ALTRIA GROUP INC PAC
+defense|LOCKHEED MARTIN CORPORATION EMPLOYEES' PAC
+defense|RTX CORPORATION PAC
+defense|THE BOEING COMPANY PAC
+transport|UNITED PARCEL SERVICE INC PAC
+transport|DELTA AIR LINES PAC
+transport|NATIONAL AUTOMOBILE DEALERS ASSOCIATION PAC
+transport|NORFOLK SOUTHERN CORPORATION GOOD GOVERNMENT FUND
+transport|UNION PACIFIC CORP. FUND FOR EFFECTIVE GOVERNMENT
+transport|AMERICAN TRUCKING ASSOCIATIONS INC PAC
+energy|SOUTHERN COMPANY SERVICES, INC. PAC
+energy|KOCH, INC. POLITICAL ACTION COMMITTEE (KOCHPAC)
+energy|AMERICA'S ELECTRIC COOPERATIVES PAC
+energy|EXXON MOBIL CORPORATION PAC
+energy|VALERO ENERGY CORPORATION PAC
+tech|T-MOBILE US, INC. PAC (T-PAC)
+tech|AT&T INC. FEDERAL PAC
+tech|COMCAST CORPORATION & NBCUNIVERSAL PAC
+tech|COX ENTERPRISES INC PAC
+tech|MICROSOFT CORPORATION STAKEHOLDERS VOLUNTARY PAC
+tech|NATIONAL ASSOCIATION OF BROADCASTERS PAC
+business|THE HOME DEPOT INC. PAC
+business|INTERNATIONAL FRANCHISE ASSOCIATION FRANCHISING PAC INC
+business|WALMART INC. PAC FOR RESPONSIBLE GOVERNMENT
+business|NATIONAL RESTAURANT ASSOCIATION PAC
+business|CHAMBER OF COMMERCE OF THE USA PAC
+business|NUCOR CORPORATION PAC
+law|AMERICAN ASSOCIATION FOR JUSTICE PAC
+law|HOLLAND & KNIGHT COMMITTEE FOR RESPONSIBLE GOVERNMENT
+foreign|AMERICAN ISRAEL PUBLIC AFFAIRS COMMITTEE PAC
+foreign|JSTREETPAC
+guns|NATIONAL RIFLE ASSOCIATION OF AMERICA POLITICAL VICTORY FUND
+guns|GIFFORDS PAC
+abortion|EMILY'S LIST
+abortion|SUSAN B. ANTHONY PRO-LIFE AMERICA CANDIDATE FUND
+environment|LEAGUE OF CONSERVATION VOTERS ACTION FUND
+labor|INTERNATIONAL BROTHERHOOD OF ELECTRICAL WORKERS PAC
+labor|UNITED FOOD AND COMMERCIAL WORKERS INTERNATIONAL UNION ACTIVE BALLOT CLUB
+labor|AIR LINE PILOTS ASSOCIATION PAC
+labor|AMERICAN FEDERATION OF TEACHERS COPE
+labor|MACHINISTS NON PARTISAN POLITICAL LEAGUE
+education|UNIVERSITY OF GEORGIA
+health|EMORY HEALTHCARE
+education|EMORY UNIVERSITY
+education|FULTON COUNTY SCHOOLS
+education|MOREHOUSE COLLEGE
+health|MOREHOUSE SCHOOL OF MEDICINE
+law|KING & SPALDING LLP
+unsorted|VALUE IN ELECTING WOMEN PAC
+unsorted|CLUB FOR GROWTH PAC
+unsorted|HUMAN RIGHTS CAMPAIGN PAC
+unsorted|STATE OF GEORGIA
+unsorted|FULTON COUNTY
+unsorted|MAJORITY COMMITTEE PAC
+unsorted|AMERIPAC: THE FUND FOR A GREATER AMERICA
+unsorted|CAPITAL CITY LEADERS
+unsorted|WOMEN VOTE FOR FREEDOM
+farm|DELTA COTTON GROWERS
+transport|HYUNDAI MOTOR MANUFACTURING
+unsorted|FIRST PAC
+unsorted|MANDELL HOLDINGS
+""".strip().splitlines():
+    want, name = line.split("|")
+    assert u.industries.by_name(name) == want, (name, want, u.industries.by_name(name))
+sort = u.industries.committee
+assert sort("FRIENDS OF THE HOSPITAL", kind="H", role="P") == "politics" and sort("AIR PAC", "", "Q", "D") == "politics"
+assert sort("PIPELINE COUNCIL", "", "Q", "U", "L") == "labor"  # the FEC says it is a union
+assert sort("GOOD GOVERNMENT FUND", "NORFOLK SOUTHERN CORP", "Q", "B", "C") == "transport"
 
 d = live["disclosures"]
 assert "O000174" not in d and len(d["C001103"]) == 20
@@ -189,6 +331,23 @@ assert lobby["total"] == 3000 and lobby["items"] == 2 and lobby["top"][0][0] == 
 s = live["schools"]
 assert s["year"] == 2023 and len(s["rows"]) == 179 and s["rows"]["Baker County"] == [1000, 15000, 9000, 40, 50, 10]
 assert live["spending"]["year"] == 2026 and live["spending"]["counties"]["13285"][1] == [["BIG CONTRACTOR", 500000]]
+
+b = json.loads((u.LIVE / "bills.json").read_text())["sessions"]
+assert [(x["slug"], len(x["bills"])) for x in b] == [("2027-2028", 4), ("2026-ss", 1)] and "bills" not in live
+first = b[0]["bills"][0]
+assert first[5] == "Amend Title 48 of the Georgia Code, so as to test." and first[6:8] == [["90060"], 1], first
+assert b[0]["bills"][3][5] == ""  # no legal text for a commendation
+soon = live["upcoming"]
+assert soon[0] == {"date": "2027-01-15", "time": "", "chamber": "GA House", "kind": "floor", "title": "Legislative day 5", "place": "State Capitol, Atlanta", "url": "https://www.legis.ga.gov/schedule/house"}, soon[0]
+met = [x for x in soon if x["kind"] == "hearing"]
+assert [(x["date"], x["time"], x["chamber"], x["place"]) for x in met] == [("2027-01-20", "2:00 PM", "GA Senate", "450 CAP"), ("2027-07-20", "9:30 AM", "GA House and Senate", "450 CAP")], met
+assert [str(u.convenes(u.datetime.date.fromisoformat(d))) for d in ("2026-12-27", "2027-01-11", "2027-01-12")] == ["2027-01-11", "2027-01-11", "2028-01-10"]
+# A session that suddenly loses bills is a broken download. The last good list stays up.
+cut, NOW_BILLS["bills"] = NOW_BILLS["bills"], NOW_BILLS["bills"][:1]
+u.run("bills", status)
+assert status["bills"]["error"] and json.loads((u.LIVE / "bills.json").read_text())["sessions"] == b
+NOW_BILLS["bills"] = cut
+u.run("bills", status)
 
 # A bad download keeps the last good copy and never publishes a key.
 state.clear()

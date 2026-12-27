@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  records:
+    name: Records and services
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python tools/check.py
+      - run: python tools/test_package.py
+      - run: python tools/test_updates.py
+      - run: python research/test_research.py
+      - run: python voice/test_voice.py
+      - run: python alerts/test_alerts.py
+
+  browser:
+    name: Browser (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: layout, run: python tools/test_ui.py --part layout }
+          - { name: data, run: python tools/test_ui.py --part data }
+          - { name: flows, run: python tools/test_ui.py --part flows }
+          - { name: offline copy, run: python tools/bundle.py /tmp/Georgia-Record.html && python tools/test_ui.py /tmp/Georgia-Record.html --part flows }
+          - { name: Spanish, run: python tools/test_spanish.py }
+          - { name: voting, run: python voice/test_browser.py }
+          - { name: email alerts, run: python alerts/test_browser.py }
+          - { name: ballot desk, run: python ballot/test_ballot.py }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - run: pip install -r tools/requirements.txt
+      - run: python -m playwright install --with-deps --only-shell chromium
+      - run: ${{ matrix.run }}
+
+  containers:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - run: python tools/test_updates.py /tmp/live
+      - run: tools/test_containers.sh /tmp/live
+        env:
+          KEEP: "1"
+      - run: pip install -r tools/requirements.txt
+      - run: python -m playwright install --with-deps --only-shell chromium
+      - run: python tools/test_ui.py http://127.0.0.1:8080/ --part live

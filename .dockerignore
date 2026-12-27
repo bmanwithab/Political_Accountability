@@ -3,3 +3,5 @@ raw
 tools
 *.md
 .env*
+voice
+alerts
