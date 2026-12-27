@@ -141,7 +141,7 @@ function render() {
     .filter((k) => k !== "my")
     .map(
       (k) =>
-        `<a target="_blank" rel="noopener noreferrer" href="#${k}" class="${(route === "official" ? "people" : tabs[route] ? route : "more") === k ? "on" : ""}">${tabs[k]}</a>`,
+        `<a href="#${k}" class="${(route === "official" ? "people" : tabs[route] ? route : "more") === k ? "on" : ""}">${tabs[k]}</a>`,
     )
     .join("");
   $("nav")
@@ -181,7 +181,7 @@ function seat(p) {
   );
 }
 const card = (p) =>
-  `<a class="card" href="#official?id=${p.id}" target="_blank" rel="noopener noreferrer">${photo(p)}<div><b>${esc(p.n)}</b><div class="muted">${esc(seat(p))}</div><small>${esc([p.p, p.s].filter(Boolean).join(" · "))}</small></div><span aria-hidden="true">${stars.includes(p.id) ? "★" : "›"}</span></a>`;
+  `<a class="card" href="#official?id=${p.id}">${photo(p)}<div><b>${esc(p.n)}</b><div class="muted">${esc(seat(p))}</div><small>${esc([p.p, p.s].filter(Boolean).join(" · "))}</small></div><span aria-hidden="true">${stars.includes(p.id) ? "★" : "›"}</span></a>`;
 const grid = (a) => `<div class="grid">${a.map(card).join("")}</div>`;
 const art = `<svg viewBox="0 0 480 290" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 <circle cx="280" cy="195" r="159" fill="#e8ba76"/><path fill="#f5ce92" d="M128 146h87l-25 5h-64M314 99h142l-92 6h-57M111 191h333v5H111"/>

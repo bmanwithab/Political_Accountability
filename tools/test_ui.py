@@ -19,9 +19,8 @@ with sync_playwright() as w:
         p.wait_for_timeout(130)
 
     p.set_default_timeout(7000)
-    with p.expect_popup() as popup:
-        p.locator('a[href="#official?id=O000174"]').first.click()
-    profile=popup.value
+    p.locator('a[href="#official?id=O000174"]').first.click()
+    profile = p
     profile.wait_for_selector(".dial")
     print(profile.locator(".rating").inner_text())
     profile.set_viewport_size({"width":1280,"height":940})
@@ -42,8 +41,17 @@ with sync_playwright() as w:
     check_header(profile)
     profile.set_viewport_size({"width": 390, "height": 844})
     check_header(profile)
-    profile.close()
-    action("go('unity')")
+    assert len(p.context.pages) == 1
+    source = p.locator(".identity a").first
+    url = source.get_attribute("href")
+    p.context.route(url, lambda r: r.fulfill(body="External source test"))
+    with p.expect_popup() as outside:
+        source.click()
+    assert outside.value.url.rstrip("/") == url.rstrip("/")
+    outside.value.close()
+    assert p.evaluate("route==='official'")
+    p.locator('nav a[href="#unity"]').click()
+    p.wait_for_selector("#ch")
     for ch in ["GA House","GA Senate","US House","US Senate"]:
         p.select_option('#ch',label=ch)
         assert p.evaluate("analyticalRows.every(x=>x.n>=2&&!(x.same&&x.split)&&(!x.same||x.both))")
@@ -57,7 +65,6 @@ with sync_playwright() as w:
     assert '3,246' in p.locator('#population').inner_text()
     assert p.locator('#place option').count()==835
     assert p.locator('#townRows article').count()==13
-    assert p.evaluate("Array.from(document.links).every(l=>l.target==='_blank')")
     p.context.route("**/*.pdf*",lambda route:route.fulfill(body="PDF tab test"))
     with p.expect_popup() as pdf:
         p.locator('#townRows a').first.click()
@@ -67,6 +74,9 @@ with sync_playwright() as w:
     for x in p.evaluate("Object.keys(pages)"):
         action("go('" + x + "')")
         assert p.evaluate("document.body.scrollWidth") <= 390
+        assert p.evaluate("""Array.from(document.links).every(a =>
+            a.getAttribute('href').startsWith('#') ? !a.target :
+            a.target === '_blank' && a.relList.contains('noopener'))""")
         assert not p.locator('a[href*="github.com"],a[href$=".csv"],a[href$=".json"],a[href$=".zip"]').count()
         print(
             x,
@@ -84,12 +94,12 @@ with sync_playwright() as w:
             assert "Courtesy U.S. Senate Historical Office" in p.locator('.profile-header').inner_text()
             assert "117th Congress" in p.locator('.history').inner_text()
             print(p.locator('.history').inner_text()[:550])
-            with p.expect_popup() as linked:
-                p.locator(".history a").filter(has_text="View 2021 votes").first.click()
-            child=linked.value
-            child.wait_for_selector("#results .record")
-            assert child.evaluate("items.length>0&&items.every(v=>v.b==='US Senate' && v.t.startsWith('2021') && v.v.O000174)")
-            child.close()
+            p.locator(".history a").filter(has_text="View 2021 votes").first.click()
+            p.wait_for_selector("#results .record")
+            assert len(p.context.pages) == 1
+            assert p.evaluate("items.length>0&&items.every(v=>v.b==='US Senate' && v.t.startsWith('2021') && v.v.O000174)")
+            p.go_back()
+            p.wait_for_selector(".profile-header")
         else:
             action("detail.close()")
     action("go('bills','HB 974')")

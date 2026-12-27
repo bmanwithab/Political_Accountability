@@ -35,7 +35,7 @@ Keep stable IDs and hash routes working across refreshes. A local seat index may
 ## Public-facing requirements
 
 - Give each official a full, shareable dashboard. Keep the score, denominator, office, party, photo when available and readable category cards near the top. Explain unavailable data.
-- Open links, including official profiles, public documents and PDFs, in a new tab with `target="_blank"` and `rel="noopener noreferrer"`. Keep controls for filtering, saving and opening roll-call details in place.
+- Keep all Georgia Record navigation, including official dashboards and vote histories, in the current tab. Open only outside links, including external source pages and PDFs, in a new tab with `target="_blank"` and `rel="noopener noreferrer"`. Keep controls for filtering, saving and opening roll-call details in place.
 - Translate source data into readable summaries. Cite the publisher, reporting period and human-readable record, including the relevant PDF page where possible. Keep raw CSV, JSON, ZIP and GitHub data files out of the public reading flow. Preserve precise technical references in import code and documentation.
 - Escape all imported text, including photo credits. Validate link protocols. Never render imported HTML directly. Preserve upstream credits, image rights and VoteGA CC BY-SA 4.0 attribution.
 - Use the same eligibility, ordering, labels and visual treatment for every party. Report inconvenient findings as faithfully as favorable ones. Separate facts, official claims, estimates and interpretation.

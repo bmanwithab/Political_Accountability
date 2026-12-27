@@ -6,7 +6,7 @@ Search Georgia offices, compare recorded votes and examine financial and local r
 
 Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. No database, PHP runtime, build variables or persistent volume are needed. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
 
-After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Linked records open in new tabs. Interactive filters, dialogs and save actions stay in place.
+After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Internal navigation stays in the same tab. External sources, including PDFs, open in new tabs. Interactive filters, dialogs and save actions stay in place.
 
 ## Release 0.2.0
 

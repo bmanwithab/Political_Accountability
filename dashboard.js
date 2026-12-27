@@ -1,6 +1,6 @@
 function pageLink(route, label, params = {}, cls = "source") {
   const href = "#" + route + "?" + new URLSearchParams(params);
-  return `<a href="${esc(href)}" class="${cls}" target="_blank" rel="noopener noreferrer">${esc(label)} →</a>`;
+  return `<a href="${esc(href)}" class="${cls}">${esc(label)} →</a>`;
 }
 function dashboardMetrics(p, rows) {
   const id = p.id;
