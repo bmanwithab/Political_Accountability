@@ -263,6 +263,7 @@ function dashboard(p) {
  ${mine[1] ? `<p><b>Compared with you:</b> the same choice on ${mine[0]} of ${plural(mine[1], "vote")} you picked.</p>` : `<p class="muted">Open any vote and choose yea or nay to see how often you match. Your choices stay on this device.</p>`}`,
     );
   }
+  if (voice.open && canRate(p)) add("voice", "What constituents say", voiceSection(p));
   if (bills.length) {
     state.bills = bills.slice().sort((a, b) => b[3].localeCompare(a[3]));
     const count = (s) => bills.filter((b) => isBill(b) && billStage(b) === s).length;

@@ -94,7 +94,7 @@ function scorecard(p, x) {
       [
         ["Campaign promises kept or broken", ...(statements[p.id] ? ["1 office claim", "Not independently checked, so it is not counted as kept.", jump("background", "Read the claim")] : none("Each promise needs a dated quote and reviewed evidence. We have not scored any official yet.")), ],
         ["Agreement with your votes", ...(mine[1] ? [`${num(mine[0])} of ${num(mine[1])}`, "Votes where you both chose yea or nay. Kept on this device.", jump("patterns", "See patterns")] : [vs.length ? "Up to you" : "Not available", vs.length ? "Open any vote and pick yea or nay to start comparing." : noVotes, vs.length ? jump("votes", "Pick a vote") : "", !vs.length])],
-        ["Constituent approval, by issue", ...none("We don’t collect public votes. Doing it fairly means verifying who lives in the district.")],
+        ...voiceRows(p),
       ],
     ],
   ];

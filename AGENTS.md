@@ -24,6 +24,8 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | scorecard.js | Scorecard rows, issue matching, spending votes, election reminder and corrections log |
 | records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
 | tools/explanations.json | Labeled AI summaries of Georgia measures |
+| voice.js | Constituent answers, ratings, alignment and the Your voice page |
+| voice/ | Separate service for accounts, mailed address codes and counts. Read voice/README.md first |
 | unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
 | part*.js | Generated compressed snapshot. Load in numeric order. Never hand-edit individual records here |
 | communities.js | Separate generated Census estimates and margins of error |
@@ -42,7 +44,7 @@ Keep stable IDs and hash routes working across refreshes. A local seat index may
 - Translate source data into readable summaries. Cite the publisher, reporting period and human-readable record, including the relevant PDF page where possible. Keep raw CSV, JSON, ZIP and GitHub data files out of the public reading flow. Preserve precise technical references in import code and documentation.
 - Escape all imported text, including photo credits. Validate link protocols. Never render imported HTML directly. Preserve upstream credits, image rights and VoteGA CC BY-SA 4.0 attribution.
 - Use the same eligibility, ordering, labels and visual treatment for every party. Report inconvenient findings as faithfully as favorable ones. Separate facts, official claims, estimates and interpretation.
-- Keep personal choices, stars and comparisons local to the browser. Preserve or migrate the ga-record-1 storage format. Do not publish choices as district polling. Do not introduce tracking, expose secrets or commit the raw cache.
+- Keep personal choices, stars and comparisons local to the browser. Preserve or migrate the ga-record-1 storage format. Never send them to the voting service or publish them as district polling. Do not introduce tracking, expose secrets or commit the raw cache.
 
 - Lead each dashboard with what matters most to a constituent. Keep the section order in dashboard.js identical for everyone. Use neutral colors only: yea is pine, nay is gold, and no party gets a color. List parties alphabetically.
 - Key votes follow one mechanical rule in `isKey`. Never hand-pick votes for an official.
@@ -115,10 +117,11 @@ This is a backlog. Work on the requested item and keep unrelated changes separat
 2. **Data freshness.** Add per-source timestamps, import validation, failure reporting, versioned snapshots and rollback. Review source changes before enabling a scheduled refresh.
 3. **Local coverage.** Expand Hogansville, Troup and Coweta council, commission and school board records. Track named motions, contracts, zoning and actual expenditures with page citations. Show exactly which meetings and jurisdictions are covered.
 4. **Accountability evidence.** Expand state campaign finance, lobbying, disclosures and promise tracking. Preserve dated statements, subsequent actions, source conflicts and a public correction history. Review any new score with the owner before changing the public formula.
-5. **Participation and expansion.** Keep Georgia as the pilot. Before collecting constituent responses, design consent, privacy, identity and district verification, abuse controls, retention and sampling disclosures. Add a backend only when shared state is required.
+5. **Participation and expansion.** Keep Georgia as the pilot. Constituent voting uses codes mailed to a home, which the owner chose on December 27, 2026. Test it with a few real letters before promoting it.
 
 For handoff, report the branch and commit, changes, checks run, gaps and deployment status. Never claim an untested build or deployment succeeded.
 - Run `python tools/records.py CACHE_DIR` to rebuild records.js. Its inputs are listed at the top of the script.
 - Scorecard rows are identical for every official. Never blend rows into one grade, and never mark a promise kept or broken without a dated quote, public evidence and a reviewed method.
 - Write explanations in tools/explanations.json only from the official title and abstract. Describe what the measure does. Do not argue for or against it.
 - Add every data fix to `corrections` in scorecard.js.
+- Label constituent answers as voluntary and always show how many people answered. Never call them a poll, adjust them, or blend them into the participation score. Keep the ten-answer minimum and the once-a-day update in voice/server.py, because they protect individual answers.

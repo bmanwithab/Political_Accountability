@@ -4,7 +4,7 @@ Search Georgia offices, compare recorded votes and examine financial and local r
 
 ## Coolify
 
-Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. No database, PHP runtime, build variables or persistent volume are needed. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
+Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. The site itself needs no database, PHP runtime, build variables or persistent volume. Set `VOICE_URL` only to open constituent voting. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
 
 After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Internal navigation stays in the same tab. External sources, including PDFs, open in new tabs. Interactive filters, dialogs and save actions stay in place.
 
@@ -15,7 +15,7 @@ A rebuilt interface for public use. The data snapshot and the participation form
 - Every official has one page with everything on it, in a fixed order: key facts, votes, voting patterns, bills, executive orders or local records, money, the 2026 result for the seat, then background and sources. A section appears when there are records for it.
 - **Key votes** are final votes on bills and resolutions decided 60 to 40 or closer, newest first. The rule is the same for everyone and lives in `isKey` in app.js. It reads the wording of the motion, so unusual motions can be missed.
 - **Typical member** is the median among current members of the chamber with at least 100 eligible votes.
-- **Scorecard**: every dashboard opens with the same 12 rows, from participation to promises. A missing record says so and why. Rows live in `scorecard` in scorecard.js.
+- **Scorecard**: every dashboard opens with the same 13 rows, from participation to promises. A missing record says so and why. Rows live in `scorecard` in scorecard.js.
 - **Issues** are matched from words in official titles and filter votes on dashboards, the vote list and Common ground.
 - **Voted both ways on one bill** lists measures where a member voted both ways on final votes in one session. **Spending** counts yea votes on final appropriations votes.
 - records.js adds final outcomes and lead sponsors for 2025–26 Georgia measures, bills introduced in the 119th Congress through November 25, 2026, 723 signatures, 19 vetoes with the governor’s reasons, and office contacts.
@@ -48,7 +48,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, records.js, scorecard.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, records.js, scorecard.js, voice.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 
@@ -68,7 +68,7 @@ Counts reflect the available sources, which have different cutoffs. Missing reco
 
 A Georgia roll covering multiple bills counts once per source roll ID and session. Historical congressional codes 1 and 6 mean yea and nay. Code 0 is excluded. Other statuses remain separate. Both comparison denominators require shared binary choices. Recognized speaker elections are excluded. Motion hints are simple reading aids based on wording. Read the document version and motion before interpreting a decision.
 
-This beta does not verify residency or collect public votes. It has no representative district poll, automated misconduct or conflict judgment, promise grade, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign disclosures, lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
+Voting by residents who confirm a home address is built but closed until the service in voice/ is set up. See voice/README.md. Its answers are voluntary, so the app has no representative district poll, automated misconduct or conflict judgment, promise grade, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign disclosures, lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
 
 ## Source and reuse notes
 

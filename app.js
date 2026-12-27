@@ -10,6 +10,7 @@ const pages = {
   my: "Saved officials and votes",
   votes: "Votes",
   unity: "Common ground and divides",
+  voice: "Your voice",
   bills: "Georgia bills",
   budget: "State budget bills",
   orders: "Executive orders",
@@ -29,7 +30,7 @@ const pages = {
 // Seven top-level sections. Related pages appear as tabs under the heading.
 const sections = [
   ["Officials", ["people", "compare", "my"]],
-  ["Votes", ["votes", "unity"]],
+  ["Votes", ["votes", "unity", "voice"]],
   ["Bills", ["bills", "budget", "orders"]],
   ["Money", ["money", "trades", "ethics"]],
   ["Elections", ["elections"]],
@@ -42,6 +43,7 @@ const shortNames = {
   my: "Saved",
   votes: "All votes",
   unity: "Common ground",
+  voice: "Your voice",
   bills: "Bills",
   budget: "Budget bills",
   orders: "Executive orders",
@@ -519,6 +521,7 @@ function home() {
  <form class="finder" role="search"></form><p class="try">Try ${pageLink("people", "30303", { q: "30303" }, "")} or ${pageLink("people", "31401", { q: "31401" }, "")}</p></div>${art}</div></section>
  <div class="wrap">
  ${saved.length ? `<section><div class="head"><h2>Your saved officials</h2>${pageLink("my", "Manage saved")}</div>${grid(saved)}</section>` : ""}
+ ${voiceHome()}
  <section><div class="head"><h2>Latest final votes</h2>${pageLink("votes", "Search all votes")}</div><p class="lead">The newest decision on a bill or resolution in each chamber. Bars show how Georgia’s members split.</p><div class="votes">${latest.map((v) => voteRow(v)).join("")}</div></section>
  <section><div class="head"><h2>Do the parties agree?</h2>${pageLink("unity", "Explore the votes")}</div><p class="lead">How often most voting Georgia Democrats and most voting Georgia Republicans took the same side, 2017 to 2026.</p><div id="agree"><p class="muted" role="status">Counting votes…</p></div></section>
  <section><div class="head"><h2>Statewide offices and U.S. Senate</h2>${pageLink("people", "All current officials")}</div>${grid(["ga-governor", "ga-lt-governor", ...all.filter((p) => p.b === "US Senate" && current(p)).map((p) => p.id), "ga-secretary-of-state", "ga-attorney-general"].map((id) => P[id]))}</section>
@@ -943,7 +946,7 @@ function motion(v) {
  <p class="result"><b>${esc(outcome(v))}</b> ${esc(v.a)} yea, ${esc(v.z)} nay <span class="muted">in the full chamber</span></p>
  <div class="note"><b>${esc(g[1])}.</b> ${g[2]}${v.docs.length > 1 ? " This one vote covered all the measures listed below." : ""}<div class="muted">Official motion: ${esc(v.q || "not recorded")}</div></div>
  ${v.k === "2025-2026" && v.docs.length === 1 && billInfo(billOf(v))[3] ? `<h3>What the bill would do</h3>${explain(billOf(v))}` : ""}
- ${canVote(v) ? `<h3>How Georgia’s members split</h3>${partySplit(v)}${yourVote(v)}` : note("The source may code named choices as yea or nay. Check the official record for the candidates.")}
+ ${canVote(v) ? `<h3>How Georgia’s members split</h3>${partySplit(v)}${yourVote(v)}${voiceBlock(v)}` : note("The source may code named choices as yea or nay. Check the official record for the candidates.")}
  <h3>${v.docs.length > 1 ? "Measures in this vote" : "Documents"}</h3><div class="docs">${v.docs.map(([a, b, u]) => `<div>${esc([a, b].filter(Boolean).join(": ") || v.q)} ${link(u, "Read it")}</div>`).join("")}</div>
  <p>${link(v.u, "Official roll call")}</p>${cite(voteSource(v.k))}
  <h3>Georgia members (${rows.length})</h3><div class="filters"><label class="field grow"><span>Name</span><input id="mq" type="search" oninput="filterMembers()"></label>${pick("mv", "Vote", [["", "Any"], ...new Set(rows.map((p) => names[v.v[p.id]]))], "", "filterMembers()")}</div>
@@ -1055,6 +1058,7 @@ const portals = {
 };
 const special = {
   unity: unityPage,
+  voice: voicePage,
   community: communityPage,
   compare,
   more: () =>
@@ -1092,12 +1096,13 @@ const special = {
  <h3>Bills introduced</h3><p>Only the lead sponsor is credited. A bill counts as law when the governor signed it, or when Congress.gov says it became public law.</p>
  <h3>Plain-English summaries</h3><p>AI wrote the summaries of ${num(Object.values(R.bills).filter((b) => b[4]).length)} Georgia measures that had close final votes, using only the official title and abstract. They are labeled. Other bills show the official summary, which our source cuts at 500 characters.</p>
  <h3>Common ground</h3><p>Most voting Democrats and most voting Republicans from Georgia chose the same side. Opposite sides means their majorities differed. ${pageLink("unity", "Full method")}</p>
+ ${voiceMethod()}
  <h2>What is included</h2>
  <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills, sponsors and vetoes cover the 2025–26 regular session only.</p>
  <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>
  <p><b>Officials.</b> Party and district on a dashboard reflect the latest listing. Votes use the matching session. ZIP matches use 2023 district maps. Five people who moved from the legislature to another office have both records joined by hand. Other listings that share a name are kept apart.</p>
  <p><b>Money.</b> FEC summaries span five cycles and link to officials by FEC ID only. Several campaign records for one person are shown separately, because money moved between them would be counted twice. Stock trades cover five filers. Georgia donations, lobbying and personal finances are only in the ${pageLink("ethics", "official databases")}.</p>
- <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. We hold no named donors, lobbying links, scored promises or verified public opinion.</p>
+ <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. We hold no named donors, lobbying links or scored promises.</p>
  <h2>Where the records come from</h2><p>VoteGA.org, adapted, filtered, joined and compressed under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Its sources include the Georgia General Assembly, Secretary of State, Governor, local offices, Clerk of the House, Senate, Congress.gov and Kadoa. ZIP data uses Georgia reapportionment plans, Census blocks, HUD–USPS and USPS. Portrait credits appear on dashboards. Media rights stay with their owners.</p>
  <p>Lewis, Jeffrey B., Keith Poole, Howard Rosenthal, Adam Boche, Aaron Rudkin, and Luke Sonnet (2026). ${link("https://voteview.com/", "Voteview: Congressional Roll-Call Votes Database")}. Campaign totals come from the Federal Election Commission.</p>
  <div class="links">${link("https://www.votega.org/", "VoteGA")}${link("https://www.legis.ga.gov/", "Georgia General Assembly")}${link("https://gov.georgia.gov/", "Governor’s office")}${link("https://sos.ga.gov/elections-division", "Georgia elections")}${link("https://clerk.house.gov/Votes", "U.S. House votes")}${link("https://www.senate.gov/legislative/votes_new.htm", "U.S. Senate votes")}${link("https://bioguide.congress.gov/", "Congressional biographies")}${link("https://voteview.com/articles/data_help_votes", "Vote codes")}${link("https://www.fec.gov/campaign-finance-data/all-candidates-file-description/", "FEC field guide")}${link("https://www.congress.gov/help/legislative-glossary", "Congress glossary")}${pageLink("fix", "Report a correction")}</div></div>`,

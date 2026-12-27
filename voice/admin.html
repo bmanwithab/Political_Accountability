@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Letters to mail · Georgia Record</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #16211e; max-width: 760px; margin: 0 auto; padding: 24px; }
+      button { font: inherit; padding: 8px 14px; border: 1px solid #0f4a3e; border-radius: 8px; background: #fff; cursor: pointer; }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+      .warn { background: #fdf1d6; padding: 4px 10px; border-radius: 6px; }
+      .letter { border: 1px solid #a9b8b1; padding: 40px; min-height: 360px; }
+      .to { white-space: pre-line; margin: 0 0 56px; }
+      .code { font: 700 28px/1.4 ui-monospace, monospace; letter-spacing: 0.08em; }
+      article { margin: 32px 0; }
+      @media print {
+        .screen { display: none !important; }
+        body, .letter { padding: 0; border: 0; max-width: none; }
+        article { margin: 0; break-after: page; }
+        body.single article:not(.printing) { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="screen">
+      <h1>Letters to mail</h1>
+      <p>
+        Print each letter, seal it in an envelope and mail it. Then select Mailed. That erases the address and the
+        readable code, so do it only after the letter is in the mail. Refuse a request that looks like abuse.
+      </p>
+      <p id="message" role="status"></p>
+      <button id="all" hidden>Print all</button>
+    </div>
+    <div id="letters"></div>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      function add(parent, tag, text = "", cls = "") {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        el.className = cls;
+        parent.append(el);
+        return el;
+      }
+      function printing(article) {
+        document.querySelectorAll("article").forEach((a) => a.classList.toggle("printing", a === article));
+        document.body.classList.toggle("single", !!article);
+        print();
+      }
+      async function load(change) {
+        try {
+          const reply = await fetch("/voice/admin/letters", change && {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(change),
+          });
+          const data = await reply.json();
+          if (!reply.ok) throw new Error(data.error);
+          draw(data);
+        } catch (e) {
+          $("message").textContent = "That didn’t work: " + e.message;
+        }
+      }
+      function draw({ letters, days }) {
+        $("message").textContent = letters.length ? `${letters.length} waiting.` : "Nothing to mail right now.";
+        $("all").hidden = !letters.length;
+        $("letters").textContent = "";
+        for (const x of letters) {
+          const article = add($("letters"), "article"),
+            bar = add(article, "div", "", "bar screen");
+          add(bar, "b", `Requested ${x.created}`);
+          if (x.nearby) add(bar, "span", `${x.nearby} other account${x.nearby > 1 ? "s" : ""} at this street address`, "warn");
+          add(bar, "button", "Print").onclick = () => printing(article);
+          add(bar, "button", "Mailed").onclick = () => load({ id: x.id, action: "mailed" });
+          add(bar, "button", "Refuse").onclick = () => confirm("Delete this request without mailing it?") && load({ id: x.id, action: "refuse" });
+          const letter = add(article, "div", "", "letter");
+          // The unit goes above the city line, where the mail carrier looks for it.
+          const [line, unit] = x.address.split("\n"), [street, ...rest] = line.split(", ");
+          add(letter, "p", ["Georgia Record member", street + (unit ? `, ${/^\d|^\w$/.test(unit) ? "Unit " : ""}${unit}` : ""), rest.join(", ").replace(/, (\d{5})$/, " $1")].join("\n"), "to");
+          add(letter, "p", x.purpose === "password" ? "Someone asked to reset the password for a Georgia Record account at this address." : "Someone asked to confirm this home address for a Georgia Record account.");
+          add(letter, "p", "Your code");
+          add(letter, "p", x.code.slice(0, 5) + "-" + x.code.slice(5), "code");
+          add(letter, "p", `Go to ${location.host}, open Votes, then Your voice, and enter the code within ${days} days.`);
+          add(letter, "p", "If this wasn’t you, throw this letter away and nothing will happen. Don’t share the code. We will never call or email to ask for it.");
+          add(letter, "p", "Georgia Record is independent and nonpartisan. It is not a government agency, and this is not an election ballot or voter registration.");
+        }
+      }
+      $("all").onclick = () => printing(null);
+      load();
+    </script>
+  </body>
+</html>
