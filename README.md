@@ -30,11 +30,12 @@ Optional Coolify settings:
 - A storage volume at `/data` keeps the last good copies across deployments. Without it the lists refill after each deployment, which can take over an hour.
 - `FEC_API_KEY`, free from [api.data.gov](https://api.data.gov/signup/), adds the employers of a campaign’s donors, and sorts the largest ones by industry. Without it only committee gifts are sorted, which can understate money tied to an industry for members who turn down company committees.
 - `LDA_API_KEY`, free from [lda.gov](https://lda.gov/api/register/), makes lobbying updates faster.
+- `OPENSTATES_API_KEY`, free from [Open States](https://open.pluralpolicy.com/accounts/profile/), adds Georgia committee meetings to the What’s happening now page. Without it the page links to the official schedules.
 - `UPDATES=off` turns updates off.
 
 The server must be able to reach raw.githubusercontent.com, www.votega.org, unitedstates.github.io, www.fec.gov and its storage, disclosures-clerk.house.gov, lda.gov, nces.ed.gov and api.usaspending.gov.
 
-Not updated automatically: Georgia bills for the session that starts in January 2027, bills introduced in the new Congress, election results, portraits and AI summaries. Those need a new snapshot. A new statewide officeholder gets a new page, and the previous page keeps its record.
+Not updated automatically: bills introduced in the new Congress, election results, portraits and AI summaries. Those need a new snapshot. A new statewide officeholder gets a new page, and the previous page keeps its record.
 
 ## Is this true?
 
@@ -149,3 +150,7 @@ Office history shows the session, chamber, district where applicable, party, vot
 The Docker build runs deploy/package.sh and assigns each CSS and JavaScript file a URL derived from its contents. The HTML response uses no-store. Unchanged assets keep their URLs. Keep Cloudflare configured to respect origin headers for the homepage and index.html. The footer build ID identifies the packaged web content, so documentation-only commits keep the same ID.
 
 Run `python tools/test_package.py` on Linux to verify cache invalidation. Run `TEST_URL=http://127.0.0.1:8080/ python tools/test_ui.py` against a local container to exercise the deployed layout. Compare the footer build ID with the packaging log if a deployment looks stale.
+
+## Current session and bill pages
+
+`#now` shows Georgia bills after the 2025–26 session, what is waiting for a vote, committee meetings and how to comment. `#bill?id=SB%2068&s=2025-2026` is one page per bill. Newer bills come from `live/bills.json`, which the updater rebuilds daily and the browser loads only on those pages. When a new two-year term opens, VoteGA lists its sessions and the updater picks them up without a new snapshot. Quotes, cost estimates and “who it affects” text live in `billpages.js`. New bills show the official summary until someone adds an entry there.

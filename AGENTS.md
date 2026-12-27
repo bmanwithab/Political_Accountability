@@ -25,6 +25,8 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | updates/update.py | Scheduled downloads that run in the public container. One function per source, each with a sanity check |
 | live.js | Merges downloaded records into the snapshot and shows donors, filings, lobbying and spending by place |
 | updates/industries.py and moneyvotes.js | Rules that sort donors into industries, and the vote topic shown beside each one |
+| now.js | Current session page and one page per bill, from the snapshot or live/bills.json |
+| billpages.js | Who a bill affects, official cost estimates, and quotes from both sides |
 | records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
 | tools/explanations.json | Labeled AI summaries of Georgia measures |
 | check.js | "Is this true?" claim search. Reads a claim and finds matching records, with no verdict |
@@ -148,3 +150,5 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Entries in `sameTopic` in check.js must be neutral. Include the terms each side uses.
 - Ballot guide: list only candidates on an official list. Same rows, same questions and same due date for everyone in a race. Never edit, summarize or rank answers. Link a candidate to a dashboard only by source ID or a confirmed entry in `KNOWN` in tools/ballot.py. Never contact a candidate. The owner approves the questions and sends the links.
 - Run `python ballot/test_ballot.py` after changing ballot/ or ballot.js.
+- In billpages.js, quote supporters and opponents in their exact words from a page you opened, with the same number from each side. If you can only find one side, add neither. Costs come only from official fiscal notes.
+- Georgia bill numbers restart every two years. Always pair a bill number with its session.

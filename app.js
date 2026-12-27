@@ -12,6 +12,8 @@ const pages = {
   votes: "Votes",
   unity: "Common ground and divides",
   voice: "Your voice",
+  now: "What’s happening now",
+  bill: "What this bill means for you",
   bills: "Georgia bills",
   budget: "State budget bills",
   orders: "Executive orders",
@@ -35,7 +37,7 @@ const pages = {
 const sections = [
   ["Officials", ["people", "check", "changes", "compare", "my", "alerts"]],
   ["Votes", ["votes", "unity", "voice"]],
-  ["Bills", ["bills", "budget", "orders"]],
+  ["Bills", ["now", "bills", "budget", "orders"]],
   ["Money", ["money", "trades", "ethics"]],
   ["Elections", ["ballot", "elections"]],
   ["Local", ["community", "local", "schools"]],
@@ -49,7 +51,8 @@ const shortNames = {
   votes: "All votes",
   unity: "Common ground",
   voice: "Your voice",
-  bills: "Bills",
+  now: "This session",
+  bills: "2025–26 bills",
   budget: "Budget bills",
   orders: "Executive orders",
   money: "Campaigns",
@@ -291,7 +294,7 @@ function render(keep = false) {
   scope = Object.hasOwn(P, args.get("id") || "") ? args.get("id") : "";
   state = {};
   limit = back ? back[1] : 24;
-  const at = route === "official" ? "people" : route,
+  const at = route === "official" ? "people" : route === "bill" ? "now" : route,
     section = sections.find((s) => s[1].includes(at));
   $("nav").innerHTML = sections
     .map(
@@ -302,6 +305,7 @@ function render(keep = false) {
   $("saved").innerHTML = "Saved" + (stars.length ? `<i> (${stars.length})</i>` : "");
   if (route === "home") main.innerHTML = home();
   else if (route === "official") main.innerHTML = dashboard(P[scope]);
+  else if (route === "bill") main.innerHTML = billPage();
   else {
     const tabs =
       section && section[1].length > 1
@@ -311,6 +315,7 @@ function render(keep = false) {
     if (lists[route]) listPage();
     else $("page").innerHTML = special[route]();
     if (route === "unity") refreshUnity();
+    if (route === "now") startNow();
     if (route === "community") showCommunity();
     if (route === "changes") setTimeout(() => $("allchanges") && drawAllChanges(8), 30);
   }
@@ -320,6 +325,7 @@ function render(keep = false) {
   document.title =
     (route === "official" && scope ? P[scope].n : pages[route]) +
     " · Georgia Record";
+  if (route === "bill") startBill();
   if (!keep) {
     const shownBefore = opened;
     opened = true;
@@ -532,6 +538,7 @@ function home() {
  <form class="finder" role="search"></form><p class="try">Try ${pageLink("people", "30303", { q: "30303" }, "")} or ${pageLink("people", "31401", { q: "31401" }, "")}</p></div>${art}</div></section>
  <div class="wrap">
  ${saved.length ? `<section><div class="head"><h2>Your saved officials</h2>${pageLink("my", "Manage saved")}</div>${grid(saved)}</section>` : ""}
+ ${nowTeaser()}
  ${voiceHome()}
  ${alertsHome()}
  <section><div class="head"><h2>Latest final votes</h2>${pageLink("votes", "Search all votes")}</div><p class="lead">The newest decision on a bill or resolution in each chamber. Bars show how Georgia’s members split.</p><div class="votes">${latest.map((v) => voteRow(v)).join("")}</div></section>
@@ -830,7 +837,8 @@ const billRow = (x) =>
     day(x[3]),
     x[0] + ": " + x[1],
     `${tag(billStage(x))} ${billStage(x) === billStages[2] || billStage(x) === billStages[3] ? esc(billInfo(x[0])[1].replace(" · ", ". ")) + "." : "Latest action: " + esc(x[2])}${billInfo(x[0])[3] || billInfo(x[0])[4] ? `<details class="inline"><summary>What it would do</summary>${explain(x[0])}</details>` : ""}`,
-    link(x[4], "Bill history") +
+    billLink("2025-2026", x[0], "What it means for you") +
+      link(x[4], "Bill history") +
       link(x[6], "Full text") +
       pageLink("votes", "Floor votes", { q: x[0], b: "GA chambers", y: "2025–26" }) +
       (x[5].length
@@ -962,7 +970,7 @@ function motion(v) {
  ${v.k === "2025-2026" && v.docs.length === 1 && billInfo(billOf(v))[3] ? `<h3>What the bill would do</h3>${explain(billOf(v))}` : ""}
  ${canVote(v) ? `<h3>How Georgia’s members split</h3>${partySplit(v)}${yourVote(v)}${voiceBlock(v)}` : note("The source may code named choices as yea or nay. Check the official record for the candidates.")}
  <h3>${v.docs.length > 1 ? "Measures in this vote" : "Documents"}</h3><div class="docs">${v.docs.map(([a, b, u]) => `<div>${esc([a, b].filter(Boolean).join(": ") || v.q)} ${link(u, "Read it")}</div>`).join("")}</div>
- <p>${link(v.u, "Official roll call")}</p>${cite(voteSource(v.k))}
+ <p>${voteBillLink(v)}${link(v.u, "Official roll call")}</p>${cite(voteSource(v.k))}
  <h3>Georgia members (${rows.length})</h3><div class="filters"><label class="field grow"><span>Name</span><input id="mq" type="search" oninput="filterMembers()"></label>${pick("mv", "Vote", [["", "Any"], ...new Set(rows.map((p) => names[v.v[p.id]]))], "", "filterMembers()")}</div>
  <div id="members">${rows
    .map((p) => {
@@ -1071,6 +1079,7 @@ const portals = {
     link("https://lda.senate.gov/system/public/", "Federal lobbying reports"),
 };
 const special = {
+  now: nowPage,
   unity: unityPage,
   voice: voicePage,
   ballot: ballotPage,
@@ -1110,6 +1119,8 @@ const special = {
  <h3>Bills introduced</h3><p>Only the lead sponsor is credited. A bill counts as law when the governor signed it, or when Congress.gov says it became public law.</p>
  <h3>Plain-English summaries</h3><p>AI wrote the summaries of ${num(Object.values(R.bills).filter((b) => b[4]).length)} Georgia measures that had close final votes, using only the official title and abstract. They are labeled. Other bills show the official summary, which our source cuts at 500 characters.</p>
  <h3>Promises and reviewed findings</h3><p>AI helps search for sources. Software checks that each quote is on the page it names. A person then checks the source before anything appears here, and we label these entries. Officials are researched one at a time, so having no entries says nothing about an official. ${pageLink("claims", "How promises are rated")}</p>
+ <h3>Bill pages</h3><p>AI wrote the “What it does” and “Who it affects” text, from official titles and abstracts or, where noted, news reports. Cost figures come only from state fiscal notes. Statements from supporters and opponents are exact quotes from published reports, always the same number from each side. We started with widely debated bills where we could find both. Other bills say the statements are missing.</p>
+ <h3>Current session</h3><p>Georgia bills after 2025–26 come from the General Assembly through VoteGA and update daily. Committee meetings come from the General Assembly’s schedule through Open States. When they are missing, use the official schedules.</p>
  <h3>Common ground</h3><p>Most voting Democrats and most voting Republicans from Georgia chose the same side. Opposite sides means their majorities differed. ${pageLink("unity", "Full method")}</p>
  ${voiceMethod()}
  ${ballotMethod()}

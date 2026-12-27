@@ -61,8 +61,24 @@ assert f'part{len(files) + 1}.js' in grown
 docker = (root / "Dockerfile").read_text()
 for name in re.findall(r'src="([a-z-]+\.js)', html):
     assert name in docker, name
+# Scripts share one global scope, so a name declared twice breaks the whole page.
+owners = {}
+for name in re.findall(r'src="([a-z-]+\.js)', html):
+    for word in re.findall(r"^(?:async )?(?:function\*?|const|let|class) ([\w$]+)", (root / name).read_text(encoding="utf-8"), re.M):
+        assert owners.setdefault(word, name) == name, f"{word} is declared in {owners[word]} and {name}"
 # The research service must offer the same officials.
 import officials
 
 assert officials.target.read_text(encoding="utf-8") == officials.text(), "Run python tools/officials.py"
+# Bill pages: quotes come in equal numbers from each side, each with a speaker and a source page.
+source = (root / "billpages.js").read_text()
+sides = source.split("sides: {")[1:]
+assert sides
+for block in sides:
+    favor, against = block.split("against:")
+    against = against.split("\n    },")[0]
+    count = [len(re.findall(r'"https://|wabe \+ "', x)) for x in (favor, against)]
+    assert count[0] == count[1] > 0, block[:200]
+for number in re.findall(r'^  "((?:[HS][BR]) \d+)":', source, re.M) + re.findall(r'^  "2025-2026\|(.+?)":', source, re.M):
+    assert number in r["bills"], number
 print("release checks passed")

@@ -1,6 +1,6 @@
 FROM nginx:stable-alpine AS package
 WORKDIR /src
-COPY deploy/package.sh index.html app.js dashboard.js scorecard.js voice.js alerts.js findings.js changes.js check.js unity.js communities.js records.js live.js moneyvotes.js ballot.js ballot-data.js style.css part*.js ./
+COPY deploy/package.sh index.html app.js dashboard.js scorecard.js voice.js alerts.js findings.js changes.js check.js unity.js communities.js records.js live.js now.js billpages.js moneyvotes.js ballot.js ballot-data.js style.css part*.js ./
 RUN sh package.sh /site
 
 FROM nginx:stable-alpine
@@ -12,7 +12,7 @@ COPY --chmod=755 deploy/alerts.sh /docker-entrypoint.d/60-alerts.sh
 COPY deploy/gzip.conf /etc/nginx/conf.d/gzip.conf
 COPY --from=package /site/ /usr/share/nginx/html/
 # Daily record updates. Set UPDATES=off to run the site from its snapshot alone.
-RUN apk add --no-cache python3
+RUN apk add --no-cache python3 tzdata
 COPY updates/update.py updates/industries.py /updates/
 COPY deploy/updates.sh /docker-entrypoint.d/90-updates.sh
 COPY ballot/server.py ballot/seed.json ballot/desk.html ballot/answer.html /ballot/

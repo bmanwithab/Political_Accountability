@@ -240,6 +240,26 @@ with sync_playwright() as w:
         ev("closeDetail()")
         p.wait_for_timeout(200)
 
+        # Bill pages: both sides, votes and gaps. An unknown bill explains itself.
+        go("#bills?q=SB+68")
+        p.get_by_text("What it means for you", exact=True).first.click()
+        p.wait_for_timeout(150)
+        assert text("h1") == "SB 68" and p.locator("blockquote").count() == 4 and p.locator("main .vote").count() == 4
+        assert "SB 68" in p.title() and "written by ai" in text("main").lower()
+        go("#bill?id=HB+111&s=2025-2026")
+        assert "$869 million" in text("main") and p.locator('main a[href*="opb.georgia.gov"]').count() == 1
+        go("#bill?id=HB+1&s=2025-2026")
+        assert "not collected statements from both sides" in text("main") and not p.locator("blockquote").count()
+        go("#bill?id=HB+99999&s=2025-2026")
+        assert "couldn’t find" in text("h1") and p.locator("main .row").count() >= 8
+        bad = ev("""() => D.bills.filter(b => { args = new URLSearchParams({ id: b[0], s: '2025-2026' });
+            return /undefined|NaN|\\[object|>null/.test(billPage()) }).map(b => b[0])""")
+        assert not bad, bad[:10]
+        # Session dates: second Monday in January, whatever the year starts on.
+        assert ev("['2026-12-27','2027-01-11','2027-01-12','2028-02-01'].map(convening)") == ["2027-01-11", "2027-01-11", "2028-01-10", "2029-01-08"]
+        go("#now")
+        assert "How to comment before the vote" in text("main")
+
         # Common ground, including a single-party delegation and voting partners.
         go("#unity")
         for ch in ["GA House", "GA Senate", "US House", "US Senate"]:
@@ -436,9 +456,30 @@ with sync_playwright() as w:
         go("#sources")
         assert "Automatic updates" in text("main") and "Clerk of the U.S. House" in text("main") and "secret" not in text("main")
         assert "last updated" in text("footer")
+        # A session under way: what is waiting, hearings, and a page for a new bill.
+        p.clock.set_fixed_time("2027-01-15T15:00:00Z")
+        go("#now")
+        p.wait_for_selector("#nlist .row")
+        said = text("main")
+        assert "Legislative day 5 of 40" in said and "Mar 5, 2027" in said and "must act by Jan 20, 2027" in said
+        assert "Senate Committee on Finance" in said and "2:00 PM" in said and "CANCELLED" not in said
+        assert text("#ncount") == "4 results" and "<b>measure</b>" in said
+        assert p.locator("#nlist .row").count() == 4 and "HR 3" not in p.locator("section", has_text="Waiting for a floor vote").first.inner_text()
+        p.select_option("#nk", "committee")
+        assert text("#ncount") == "1 result" and "s=committee" in p.url
+        go("#now?id=90060")
+        assert text("#ncount") == "4 results"
+        go("#bill?id=HB+2&s=2027-2028")
+        said = text("main")
+        assert "local measure for Baker County" in said and "House committee on Ways & Means" in said and p.locator(".path li").count() == 6
+        go("#bill?id=SB+3EX&s=2026-ss")
+        assert p.locator("blockquote").count() == 2 and "How to comment" not in text("main")
+        # The same bill number in another session is a different bill.
+        go("#bill?id=HB+1&s=2025-2026")
+        assert "Pediatric Health Safe Storage" in text("main") and "How to comment" not in text("main")
         for width in (360, 1280):
             p.set_viewport_size({"width": width, "height": 900})
-            for h in ("official?id=C001103", "community?q=Appling+County", "sources", "people?q=30230"):
+            for h in ("now", "bill?id=HB+2&s=2027-2028", "official?id=C001103", "community?q=Appling+County", "sources", "people?q=30230"):
                 go("#" + h)
                 assert ev("document.documentElement.scrollWidth <= innerWidth"), (h, width)
         bad = ev("""() => all.filter(p => { state = {}; return /undefined|NaN|\\[object|>null/.test(dashboard(p).replace(/data:image[^"]+/g, '')) }).map(p => p.id)""")

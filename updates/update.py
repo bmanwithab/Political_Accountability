@@ -13,10 +13,11 @@ Settings, all optional:
   STATE_DIR     last good copies (default /data). Mount a volume here to keep them across deploys
   FEC_API_KEY   free key from api.data.gov. Adds the employers of a campaign's donors
   LDA_API_KEY   free key from lda.gov. Makes lobbying updates faster
+  OPENSTATES_API_KEY  free key from open.pluralpolicy.com. Adds Georgia committee meetings
 """
 
 import collections, csv, datetime, gzip, io, json, os, re, sys, tempfile, time, traceback
-import urllib.error, urllib.parse, urllib.request, zipfile
+import urllib.error, urllib.parse, urllib.request, zipfile, zoneinfo
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -32,7 +33,7 @@ DAY = 86400
 HOSTS = {
     "raw.githubusercontent.com", "www.votega.org", "unitedstates.github.io", "www.fec.gov",
     "api.open.fec.gov", "disclosures-clerk.house.gov", "lda.gov", "lda.senate.gov",
-    "nces.ed.gov", "api.usaspending.gov",
+    "nces.ed.gov", "api.usaspending.gov", "v3.openstates.org",
 }  # fmt: skip
 
 
@@ -219,6 +220,115 @@ def trades(old):
     ]  # fmt: skip
     need(len(rows) >= 3000, "Trade list is too short")
     return rows
+
+
+# ---------------------------------------------------------------- Georgia bills and what is coming up
+def summary(text):
+    """Official abstract without the legal boilerplate, as in tools/records.py."""
+    t = re.sub(r"\s+", " ", text or "").strip()
+    cut = len(t) >= 495 and not t.endswith(".")
+    t = re.sub(r"^A BILL to be entitled an Act to ", "", t, flags=re.I)
+    t = re.sub(r"Official Code of Georgia Annotated|O\.C\.G\.A\.", "Georgia Code", t)
+    t = re.sub(r"; ?(to provide for related matters|to repeal conflicting laws|and for other purposes)(?=;|\.|$)", "", t)
+    t = t[:1].upper() + t[1:]
+    return t + "…" if cut else t
+
+
+def bills(old):
+    """Every Georgia measure since the snapshot's session, by session. Bill numbers restart every two years."""
+    index = get(VOTEGA + "legislation/main/latest.json")
+    sessions = index["sessions"] + [s for b in index.get("earlierBienniums") or [] if b["biennium"] >= "2025" for s in b["sessions"]]
+    had = {s["slug"]: len(s["bills"]) for s in (old or {}).get("sessions", [])}
+    out = []
+    for s in sessions:
+        slug = s["slug"]
+        if slug == "2025-2026":  # already in the site's snapshot
+            continue
+        data = get(VOTEGA + "legislation/main/" + s["files"]["bills"])
+        rows = []
+        for b in data["bills"]:
+            stage = b.get("stage") or {}
+            lead = [str(x["legisGaGovId"]) for x in b["sponsors"] if x.get("primary") and x.get("legisGaGovId")]
+            others = [str(x["legisGaGovId"]) for x in b["sponsors"] if not x.get("primary") and x.get("legisGaGovId")]
+            now = {c["chamber"]: c.get("name") or "" for c in b.get("committees") or []}
+            kind = b.get("legislationType") or ""
+            rows.append([
+                b["identifier"], b["title"], stage.get("kind") or "", stage.get("label") or b.get("status") or "",
+                (b.get("statusDate") or "")[:10], "" if kind in ("PRIV", "NP") else summary(b.get("abstract")),
+                lead + others, len(lead), b.get("billUrl") or "", b.get("textUrl") or "", stage.get("steps") or [],
+                kind, stage.get("governorDeadline") or "", [now.get("lower", ""), now.get("upper", "")], b.get("chamber") or "",
+            ])  # fmt: skip
+        need(len(rows) >= 0.9 * had.get(slug, 0), "Bill list is too short")
+        days = (data["metadata"].get("legislativeCalendar") or {})
+        out.append({"slug": slug, "name": s["name"], "days": {k: days.get(k) or [] for k in ("lower", "upper")}, "bills": rows})
+    # Newest first. A special session follows the regular one of its two years.
+    out.sort(key=lambda s: (int(s["slug"][:4]) - (int(s["slug"][:4]) + 1) % 2, len(s["slug"]) < 9, s["slug"]), reverse=True)
+    return {"sessions": out}
+
+
+def convenes(day):
+    """The next second Monday in January, when the Georgia Constitution has lawmakers meet."""
+    for y in (day.year, day.year + 1):
+        first = datetime.date(y, 1, 1)
+        monday = first + datetime.timedelta((7 - first.weekday()) % 7 + 7)
+        if monday >= day:
+            return monday
+
+
+CHAMBERS = {"lower": "GA House", "upper": "GA Senate"}
+
+
+def hearings():
+    """Committee meetings from Open States, which reads the General Assembly's public schedule."""
+    key = os.getenv("OPENSTATES_API_KEY")
+    if not key:
+        return []
+    zone, rows, page, pages = zoneinfo.ZoneInfo("America/New_York"), [], 1, 1
+    while page <= min(pages, 15):
+        query = dict(jurisdiction="ocd-jurisdiction/country:us/state:ga/government", after=today().isoformat(), per_page=20, page=page)
+        url = "https://v3.openstates.org/events?" + urllib.parse.urlencode(query) + "&include=agenda&include=documents"
+        got = get(url, headers={"X-API-KEY": key})
+        time.sleep(7)  # The free plan allows 10 requests a minute.
+        page, pages = page + 1, got["pagination"]["max_page"]
+        for e in got["results"]:
+            name = re.sub(r"\s+", " ", e["name"]).strip()
+            if e.get("status") == "cancelled" or re.search(r"cancell?ed", name, re.I):
+                continue
+            chamber = "GA House and Senate" if re.search(r"\bjoint\b", name, re.I) else "GA Senate" if name.startswith("Senate") else "GA House"
+            when, clock = e["start_date"][:10], ""
+            if len(e["start_date"]) > 10 and not e.get("all_day"):
+                at = datetime.datetime.fromisoformat(e["start_date"].replace("Z", "+00:00"))
+                at = at.astimezone(zone) if at.tzinfo else at
+                when, clock = at.date().isoformat(), at.strftime("%I:%M %p").lstrip("0")
+            named = [x.get("name") or "" for a in e.get("agenda") or [] for x in a.get("related_entities") or [] if x.get("entity_type") == "bill"]
+            agenda = [l["url"] for d in e.get("documents") or [] for l in d.get("links") or [] if str(l.get("url")).startswith("https://")]
+            rows.append({
+                "date": when, "time": clock, "chamber": chamber, "kind": "hearing", "title": name,
+                "place": re.sub(r"^State Capitol, |, 206 Washington St.*$", "", (e.get("location") or {}).get("name") or ""),
+                "url": "https://www.legis.ga.gov/schedule/" + {"GA House": "house", "GA Senate": "senate"}.get(chamber, "all"),
+                "agenda": agenda[0] if agenda else "", "bills": sorted(set(filter(None, named))),
+            })  # fmt: skip
+    return rows
+
+
+def upcoming(old):
+    """Scheduled legislative days and committee meetings. The weekly email reads this list too."""
+    rows, start = [], today().isoformat()
+    saved = (read(STATE / "bills.json") or {}).get("sessions", [])
+    for s in saved:
+        for side, chamber in CHAMBERS.items():
+            rows += [
+                {"date": d, "time": "", "chamber": chamber, "kind": "floor", "title": f"Legislative day {n}", "place": "State Capitol, Atlanta", "url": "https://www.legis.ga.gov/schedule/" + chamber[3:].lower()}
+                for n, d in s["days"][side] if d >= start
+            ]  # fmt: skip
+    # In January the chambers can meet for days before they publish a calendar, so do not skip to next year.
+    first = convenes(today())
+    if not rows and (first.year == today().year or today().month > 3):
+        rows = [
+            {"date": first.isoformat(), "time": "", "chamber": c, "kind": "floor", "title": "The General Assembly convenes", "place": "State Capitol, Atlanta", "url": "https://www.legis.ga.gov/schedule/" + c[3:].lower()}
+            for c in CHAMBERS.values()
+        ]  # fmt: skip
+    return sorted(rows + hearings(), key=lambda r: (r["date"], r["kind"], r["chamber"]))
 
 
 # ---------------------------------------------------------------- Campaign money
@@ -466,6 +576,8 @@ def spending(old):
 # name: [function, how often in days, publisher shown to readers]
 SOURCES = {
     "votes": [votes, 1, "Georgia General Assembly and Congress, via VoteGA"],
+    "bills": [bills, 1, "Georgia bills since the 2025–26 session, via VoteGA"],
+    "upcoming": [upcoming, 0.25, "Legislative calendar via VoteGA, and committee meetings via Open States"],
     "statewide": [statewide, 1, "Statewide officeholders, via VoteGA"],
     "local": [local, 1, "County and city officials, via VoteGA"],
     "meetings": [meetings, 1, "Local meeting records, via VoteGA"],
@@ -494,9 +606,10 @@ def read(path):
 
 
 def publish(status):
-    """The site reads two files: votes, which it needs at startup, and everything else."""
+    """The site reads votes and records at startup, and bills only on the pages that show them."""
     write(LIVE / "votes.json", read(STATE / "votes.json") or {})
-    write(LIVE / "records.json", {k: read(STATE / (k + ".json")) for k in SOURCES if k != "votes" and (STATE / (k + ".json")).exists()})
+    write(LIVE / "bills.json", read(STATE / "bills.json") or {})
+    write(LIVE / "records.json", {k: read(STATE / (k + ".json")) for k in SOURCES if k not in ("votes", "bills") and (STATE / (k + ".json")).exists()})
     write(LIVE / "status.json", status)
 
 
@@ -513,7 +626,7 @@ def run(name, status):
         # Addresses can hold an API key, so keep them out of the public status file.
         entry["error"] = type(e).__name__ + (f" {e.code}" if isinstance(e, urllib.error.HTTPError) else "")
         text = traceback.format_exc()
-        for secret in filter(None, (os.getenv("FEC_API_KEY"), os.getenv("LDA_API_KEY"))):
+        for secret in filter(None, map(os.getenv, ("FEC_API_KEY", "LDA_API_KEY", "OPENSTATES_API_KEY"))):
             text = text.replace(secret, "***")
         print(name, "failed, keeping the last good copy\n" + text, flush=True)
     write(STATE / "status.json", status)

@@ -72,7 +72,7 @@ function scorecard(p, x) {
     papers = live.disclosures?.[p.id],
     lobby = live.lobbying?.[p.id],
     [here, days] = votingDays(p, vs);
-  const none = (why) => ["Not available", why, "", true];
+  const none = (why, more = "") => ["Not available", why, more, true];
   const groups = [
     [
       "Voting",
@@ -90,8 +90,8 @@ function scorecard(p, x) {
           : governor
           ? ["Bills signed and vetoed", `${num(R.governor.signed)} <small>signed</small> ${num(R.governor.vetoes.length)} <small>vetoed</small>`, "Bills and resolutions from the 2025–26 regular session.", jump("bills", "See the vetoes")]
           : ["Bills introduced and passed", ...(own.length || bills.length
-              ? [`${num(own.length)} <small>introduced</small> ${num(laws)} <small>became law</small>`, fed ? "As lead sponsor in Congress, January 2025 to November 25, 2026. Few bills become law on their own. Many are folded into larger ones." : `As lead sponsor, 2025–26 session. They also co-sponsored ${num(bills.length - own.length)}.`, jump("bills", "See the bills")]
-              : none(p.b === "Local" ? "Local ordinances by sponsor are not in our sources." : current(p) ? "This person sponsored no bills in our 2025–26 records." : "Our bill records cover 2025–26 only."))],
+              ? [`${num(own.length)} <small>introduced</small> ${num(laws)} <small>became law</small>`, fed ? "As lead sponsor in Congress, January 2025 to November 25, 2026. Few bills become law on their own. Many are folded into larger ones." : `As lead sponsor, 2025–26 session. They also co-sponsored ${num(bills.length - own.length)}.`, jump("bills", "See the bills") + newBills(p)]
+              : none(p.b === "Local" ? "Local ordinances by sponsor are not in our sources." : current(p) ? "This person sponsored no bills in our 2025–26 records." : "Our bill records cover 2025–26 only.", newBills(p)))],
         ["Government spending supported", ...(spend.length ? [`${num(yes)} of ${num(spend.length)}`, "Yea votes among their final votes on appropriations bills. Those bills fund many things at once.", `<button type="button" class="link" onclick="setLens('spending');jumpTo('votes')">See spending votes</button>`] : none(governor ? "Budgets are signed, not voted on. Line-item changes are not in our data." : noVotes))],
       ],
     ],
