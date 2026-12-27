@@ -47,7 +47,7 @@ with sync_playwright() as w:
         for width in (360, 390, 768, 1280):
             p.set_viewport_size({"width": width, "height": 900})
             for route in ev("Object.keys(pages)"):
-                go("#" + route + ("?id=O000174" if route == "official" else ""))
+                go("#" + route + ("?id=O000174" if route in ("official", "report") else ""))
                 assert ev("document.documentElement.scrollWidth <= innerWidth"), (route, width)
                 assert ev("""[...document.links].every(a => /^(#|tel:|mailto:)/.test(a.getAttribute('href')) ? !a.target :
                     a.target === '_blank' && a.relList.contains('noopener'))"""), route
@@ -262,6 +262,51 @@ with sync_playwright() as w:
         assert "DTSTART;VALUE=DATE:20270920" in open(got.value.path()).read()
         go("#elections?q=151")
         assert "went to a runoff" in text("#results")
+
+        # Report card: the dashboard's own numbers, the reader's votes left off, one printed page each.
+        for who in ("O000174", "C001103", "ga-governor", "835", "l5"):
+            go("#report?id=" + who)
+            p.wait_for_function("id => document.querySelector('#card').dataset.ready === id", arg=who)
+            assert ev("document.querySelector('.sheet').scrollHeight <= document.querySelector('.sheet').clientHeight + 1"), who
+            assert "Agreement with your votes" not in text(".sheet")
+            assert p.locator(".sheet dt").count() == p.evaluate("id => (dashboard(P[id]).match(/<dt>/g) || []).length - 1", who)
+            assert p.pdf(prefer_css_page_size=True).count(b"/Type /Page\n") == 1, who
+        go("#report?id=O000174")
+        assert "96.2 / 100" in text(".facts4") and "720 of 756" in text(".sheet")
+        with p.expect_download() as got:
+            p.get_by_role("button", name="Save share image").click()
+        assert open(got.value.path(), "rb").read(4) == b"\x89PNG"
+        # The numbers fit the sheet for every official, in both languages.
+        p.set_viewport_size({"width": 1280, "height": 900})
+        for spanish in (False, True):
+            ev("on => setLanguage(on, false)", spanish)
+            over = ev("""async () => { const bad = [];
+              for (const p of all.filter((x, i) => i % 9 === 0 || x.b === 'US House')) {
+                scope = p.id; $('page').innerHTML = reportPage(); await 0; fitReport();
+                const s = document.querySelector('.sheet'); if (s.scrollHeight > s.clientHeight + 1) bad.push(p.id) }
+              return bad }""")
+            assert not over, over[:10]
+
+        # Spanish: text, labels and search change, official titles stay, and English comes back whole.
+        ev("setLanguage(false)")
+        go("#official?id=C001103")
+        before = ev("document.body.innerText")
+        p.locator("#lang").click()
+        assert "Puntuación general de participación" in text(".factsheet") and "Cámara de EE. UU., Distrito 1" in text(".banner")
+        assert ev("document.documentElement.lang") == "es" and "Republicano" in text(".banner")
+        assert ev("document.title") == "Buddy Carter · Georgia Record" and p.get_attribute("#topfind input", "placeholder") == "Código postal o nombre"
+        assert ev("document.querySelector('#theirvotes .title').textContent === (([v]) => (billOf(v) ? billOf(v) + ' ' : '') + voteTitle(v))(votesOf(P.C001103).filter(isKey))")
+        p.locator("#lang").click()
+        assert ev("document.body.innerText") == before
+        p.locator("#lang").click()
+        if base.startswith("http"):
+            assert "lang=es" in p.url
+        go("#votes?q=armas")
+        assert ev("items.length") > 0
+        ev("setLanguage(false)")
+        go("#home")
+        go("#votes?q=armas")
+        assert ev("items.length") == 0
 
         # Mobile menu.
         p.set_viewport_size({"width": 390, "height": 844})

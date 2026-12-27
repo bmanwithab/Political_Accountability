@@ -22,6 +22,9 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | app.js | Snapshot loading, hash routes, search, votes, comparisons, sources and browser preferences |
 | dashboard.js | Per-official dashboard sections, score formulas and chamber medians |
 | scorecard.js | Scorecard rows, issue matching, spending votes, election reminder and corrections log |
+| i18n.js and es.js | Spanish. i18n.js translates the finished page, es.js holds the text |
+| report.js | One-page report card, share image, QR code and share addresses |
+| deploy/cards.py | Link preview pages and pictures at /s/ID, made during the Docker build |
 | updates/update.py | Scheduled downloads that run in the public container. One function per source, each with a sanity check |
 | live.js | Merges downloaded records into the snapshot and shows donors, filings, lobbying and spending by place |
 | records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
@@ -127,3 +130,6 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Run `python tools/test_updates.py DIR` after changing updates/update.py. Copy DIR into the packaged site's live/ folder and run `tools/test_ui.py URL --part live`.
 - Never let a downloaded name replace the person on an existing statewide page. Office ids outlast officeholders.
 - Do not publish the names of individual donors. Show committees, and employers in total.
+- Write new interface text in English and add its Spanish entry to es.js, or call `window.spanish?.({ "English": "Español" })` in your own script. Use sample numbers in entries. They match any number. Keep each sentence in one piece and put names and official titles in their own element. Then run `python tools/test_spanish.py`.
+- Never translate official titles, motions or quotes as if the translation were the record. Name offices rather than guess a person's gender.
+- Report cards and share images must take their numbers from the finished dashboard. Never include the reader's own votes, and never add a grade.

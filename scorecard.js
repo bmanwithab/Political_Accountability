@@ -192,7 +192,7 @@ function reminder() {
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
   download(
     "Georgia-election-reminder.ics",
-    ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Georgia Record//EN", "BEGIN:VEVENT", `UID:${stamp}@georgia-record`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${at}`, "SUMMARY:Check my Georgia voter registration and election dates", "URL:https://mvp.sos.ga.gov/", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"),
+    ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Georgia Record//EN", "BEGIN:VEVENT", `UID:${stamp}@georgia-record`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${at}`, "SUMMARY:" + tr("Check my Georgia voter registration and election dates"), "URL:https://mvp.sos.ga.gov/", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"),
     "text/calendar",
   );
 }

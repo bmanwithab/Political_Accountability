@@ -339,7 +339,7 @@ function dashboard(p) {
   add("background", "Background and contact", background(p, prior, later, vs));
 
   return `<section class="banner"><div class="wrap"><div class="crumb">${pageLink("people", "All officials", {}, "")}</div><div class="identity">${photo(p, true)}<div><h1>${esc(p.n)}</h1><p class="office">${esc(seat(p))}</p><p>${esc(p.p || "Party not listed")}${status(p) ? ` · ${esc(status(p))}` : ""}</p></div></div>
- <div class="tools">${btn(saved ? "Saved" : "Save", `toggle('${id}','star')`, saved ? "active" : "", `aria-pressed="${saved}"`)}${vs.length && officeOrder.indexOf(p.b) < 4 ? pageLink("compare", "Compare", { id }, "button") : ""}${btn("Share", "share(this)")}${p.u ? link(p.u, "Official website") : ""}</div></div></section>
+ <div class="tools">${btn(saved ? "Saved" : "Save", `toggle('${id}','star')`, saved ? "active" : "", `aria-pressed="${saved}"`)}${vs.length && officeOrder.indexOf(p.b) < 4 ? pageLink("compare", "Compare", { id }, "button") : ""}${btn("Share", "share(this)")}${pageLink("report", "Report card", { id }, "button")}${p.u ? link(p.u, "Official website") : ""}</div></div></section>
  ${later ? `<div class="wrap">${note(`Now ${esc(seat(later))}. ${pageLink("official", "Open the current dashboard", { id: later.id })}`)}</div>` : ""}
  ${p.next ? `<div class="wrap">${note(`${esc(P[p.next].n)} now holds this office. ${pageLink("official", "Open the current dashboard", { id: p.next })}`)}</div>` : ""}
  ${p.s === "Suspended" ? `<div class="wrap">${note("Our source lists this official as suspended from office. Check the official website for their current status.")}</div>` : ""}
@@ -448,14 +448,15 @@ function drawBills(k, n) {
     (a.length > n ? btn(`Show more (${num(a.length - n)} left)`, `drawBills('${k}',${n + 20})`, "wide") : "");
 }
 async function share(button) {
-  const data = { title: document.title, url: location.href };
+  const url = shareLink(P[scope]),
+    data = { title: document.title, url };
   try {
     if (navigator.share && matchMedia("(pointer: coarse)").matches)
       return await navigator.share(data);
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText(url);
     toast("Link copied.");
   } catch (e) {
-    if (e.name !== "AbortError") prompt("Copy this link", location.href);
+    if (e.name !== "AbortError") prompt("Copy this link", url);
   }
 }
 window.addEventListener("storage", (event) => {
