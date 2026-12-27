@@ -1,0 +1,113 @@
+# Georgia Record | Instructions for repository agents
+
+Applies to the entire repository. Read this file and README.md before editing. Check the working tree, current branch and latest remote changes. Preserve unrelated work. Follow the owner’s requested branch and deployment scope. The owner currently handles Coolify deployment.
+
+## Start here
+
+Georgia Record is a nonpartisan public accountability dashboard for Georgia. Someone on a phone should be able to find an official, understand a number and inspect the public evidence without opening a spreadsheet or reading code.
+
+The v0.2.0 beta ships a dated 2017–2026 snapshot. Different sources cover different years. The browser runs plain HTML, CSS and JavaScript with no build step, API key, PHP service, Node server or database. Use a modern browser with DecompressionStream. From the repository root, run
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official dashboard](http://127.0.0.1:8000/#official?id=O000174), [Unity & Division](http://127.0.0.1:8000/#unity) and [Community & spending](http://127.0.0.1:8000/#community). The development server exposes the working directory. Keep it on loopback.
+
+## Where to make changes
+
+| Path | Responsibility |
+| --- | --- |
+| index.html and style.css | Page shell, navigation, script order and responsive layout |
+| app.js | Snapshot loading, hash routes, search, votes, comparisons, sources and browser preferences |
+| dashboard.js | Per-official dashboard, score formulas and outbound category links |
+| unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
+| part*.js | Generated compressed snapshot. Load in numeric order. Never hand-edit individual records here |
+| communities.js | Separate generated Census estimates and margins of error |
+| tools/fetch.py and tools/build.py | Cached source downloads, joins, portrait processing and snapshot generation |
+| tools/communities.py | Census Reporter import for ACS table B02001 |
+| tools/check.py and tools/test_ui.py | Snapshot invariants and Playwright browser regression checks |
+| tools/bundle.py | Optional offline single-file export |
+| Dockerfile and .dockerignore | Production static files and container health check |
+
+Keep stable IDs and hash routes working across refreshes. A local seat index may change if the upstream roster reorders. Check those mappings before replacing data. If adding a runtime file, include it in the HTML, Docker copy list and offline export. Verify the exported HTML without the source directory.
+
+## Public-facing requirements
+
+- Give each official a full, shareable dashboard. Keep the score, denominator, office, party, photo when available and readable category cards near the top. Explain unavailable data.
+- Open links, including official profiles, public documents and PDFs, in a new tab with `target="_blank"` and `rel="noopener noreferrer"`. Keep controls for filtering, saving and opening roll-call details in place.
+- Translate source data into readable summaries. Cite the publisher, reporting period and human-readable record, including the relevant PDF page where possible. Keep raw CSV, JSON, ZIP and GitHub data files out of the public reading flow. Preserve precise technical references in import code and documentation.
+- Escape all imported text, including photo credits. Validate link protocols. Never render imported HTML directly. Preserve upstream credits, image rights and VoteGA CC BY-SA 4.0 attribution.
+- Use the same eligibility, ordering, labels and visual treatment for every party. Report inconvenient findings as faithfully as favorable ones. Separate facts, official claims, estimates and interpretation.
+- Keep personal choices, stars and comparisons local to the browser. Preserve or migrate the ga-record-1 storage format. Do not publish choices as district polling. Do not introduce tracking, expose secrets or commit the raw cache.
+
+## Scoring and evidence
+
+- Overall participation is 100 times recorded yea and nay votes divided by eligible yea, nay, present and not-voting statuses. Round to one decimal. Exclude excused, missing, paired, announced and recognized nonbinary motions. Show N/A for a zero denominator. Keep the formula visible. It measures voting activity only.
+- Keep personal agreement, financial disclosures, party agreement and promises separate from participation. No misconduct finding follows from a contribution, trade or vote alone. Require evidence before assigning a promise outcome.
+- Count each chamber roll call once, including grouped bills. Keep the precise motion and bill version visible. Match party and district to that session and chamber. Use explicit identifiers for financial joins.
+- Common Ground and Divided use strict majorities among Georgia Democrats and Republicans voting yea or nay in one chamber. Require both parties. Ties count in the denominator and neither numerator. Unanimity includes independents. Voting partners need at least ten shared binary votes.
+- Never infer an individual’s race from names, images, location or party. Show Census geography, survey years and uncertainty. Distinguish proposed budgets, appropriations, contracts and actual payments. Never infer neighborhood funding from a citywide total. Name individual local votes only when the minutes identify them.
+
+## Setup and verification
+
+Use Python 3.11+ and curl for data work. Example commands for a POSIX shell follow. Activate the virtual environment with `.venv\Scripts\Activate.ps1` on Windows.
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install pillow playwright
+python -m playwright install chromium
+python tools/check.py
+python tools/test_ui.py
+```
+
+Set CHROME to an existing Chromium executable if needed. The browser test uses a file URL. Also check HTTP when changing routes or hosting. To test the optional standalone export, run
+
+```sh
+python tools/bundle.py /tmp/Georgia-Record.html
+python tools/test_ui.py /tmp/Georgia-Record.html
+```
+
+For UI changes, test mobile and desktop, direct URL reloads, new-tab behavior, a missing-data profile, a historical member, a grouped motion and a single-party delegation. Exercise both parties. For calculation changes, add fixtures for ties, missing values, exclusions and exact denominators. Update the dashboard explanation, Sources page, README and tests together.
+
+## Refreshing public data
+
+Use a separate checkout and fresh raw directory. The fetcher reuses cached files and the builder replaces part files. Review the target sessions, source licenses and dates before running a refresh. No unattended refresh is configured.
+
+**Known v0.2.0 rebuild hazard** — tools/build.py currently replaces the entire script region from part0.js through app.js. This also drops communities.js, unity.js and dashboard.js. Before the next refresh, narrow replacement to the part scripts and add a regression test. Preserve those three scripts before app.js. Do not ship a rebuild until the dashboard and bundle both pass.
+
+After addressing that hazard, use the following sequence from the root.
+
+```sh
+python tools/fetch.py
+(cd raw && python ../tools/build.py ..)
+python tools/communities.py
+python tools/check.py
+python tools/test_ui.py
+```
+
+Check record counts by year and chamber, duplicate roll IDs, party and office changes, missing photos and source failures against the prior snapshot. Investigate every unexpected change before updating count assertions. Update dates and coverage in the app and README. Refresh the manually curated council and school records in unity.js separately against original sources.
+
+## Coolify handoff
+
+Use the repository root, Dockerfile build pack, container port 80 and health path `/`. No persistent volume or application environment variables are currently needed. The nginx container serves only the shipped app files. The owner handles domains, TLS and deployment unless they explicitly delegate those steps.
+
+```sh
+docker build -t georgia-record:local .
+docker run --rm -p 127.0.0.1:8080:80 georgia-record:local
+```
+
+Open [the container dashboard](http://127.0.0.1:8080/#official?id=O000174). Check that the records load and that no runtime scripts return 404. An HTTP 200 on the root alone does not verify the application.
+
+## Prioritized plan
+
+This is a backlog. Work on the requested item and keep unrelated changes separate.
+
+1. **Reliable releases.** Fix the builder script replacement, test a clean rebuild, stabilize local seat IDs, and add CI checks for the snapshot, scoring, browser UI, offline export and Docker image.
+2. **Data freshness.** Add per-source timestamps, import validation, failure reporting, versioned snapshots and rollback. Review source changes before enabling a scheduled refresh.
+3. **Local coverage.** Expand Hogansville, Troup and Coweta council, commission and school board records. Track named motions, contracts, zoning and actual expenditures with page citations. Show exactly which meetings and jurisdictions are covered.
+4. **Accountability evidence.** Expand state campaign finance, lobbying, disclosures and promise tracking. Preserve dated statements, subsequent actions, source conflicts and a public correction history. Review any new score with the owner before changing the public formula.
+5. **Participation and expansion.** Keep Georgia as the pilot. Before collecting constituent responses, design consent, privacy, identity and district verification, abuse controls, retention and sampling disclosures. Add a backend only when shared state is required.
+
+For handoff, report the branch and commit, changes, checks run, gaps and deployment status. Never claim an untested build or deployment succeeded.
