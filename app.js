@@ -1100,6 +1100,7 @@ const special = {
  <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. Georgia’s state donor and lobbyist reports have no public bulk file we could find, so we link to the official search instead.</p>
  ${updateLog()}
  <h3>Money and influence</h3><p>Committee gifts are FEC transaction types 24K and 24Z. Outside spending is types 24E and 24A. Lobbyist giving is matched by the official’s name on LD-203 reports. House filings are matched by name and state. Senate filings are not listed, because each reader must accept the Senate’s terms first.</p>
+ ${moneyVotesMethod()}
  <h3>Voting attendance</h3><p>Days with at least one recorded vote in the member’s chamber, and how many of those days the member voted or answered present.</p>
  <h2>Where the records come from</h2><p>VoteGA.org, adapted, filtered, joined and compressed under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Its sources include the Georgia General Assembly, Secretary of State, Governor, local offices, Clerk of the House, Senate, Congress.gov and Kadoa. ZIP data uses Georgia reapportionment plans, Census blocks, HUD–USPS and USPS. Portrait credits appear on dashboards. Media rights stay with their owners.</p>
  <p>Lewis, Jeffrey B., Keith Poole, Howard Rosenthal, Adam Boche, Aaron Rudkin, and Luke Sonnet (2026). ${link("https://voteview.com/", "Voteview: Congressional Roll-Call Votes Database")}. Campaign totals come from the Federal Election Commission.</p>

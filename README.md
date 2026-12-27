@@ -24,7 +24,7 @@ The public container runs `updates/update.py` beside nginx. It checks each sourc
 Optional Coolify settings:
 
 - A storage volume at `/data` keeps the last good copies across deployments. Without it the lists refill after each deployment, which can take over an hour.
-- `FEC_API_KEY`, free from [api.data.gov](https://api.data.gov/signup/), adds the employers of a campaign’s donors.
+- `FEC_API_KEY`, free from [api.data.gov](https://api.data.gov/signup/), adds the employers of a campaign’s donors, and sorts the largest ones by industry. Without it only committee gifts are sorted, which can understate money tied to an industry for members who turn down company committees.
 - `LDA_API_KEY`, free from [lda.gov](https://lda.gov/api/register/), makes lobbying updates faster.
 - `UPDATES=off` turns updates off.
 
@@ -39,6 +39,7 @@ A rebuilt interface for public use. The data snapshot and the participation form
 - Every official has one page with everything on it, in a fixed order: key facts, votes, voting patterns, bills, executive orders or local records, money, the 2026 result for the seat, then background and sources. A section appears when there are records for it.
 - **Key votes** are final votes on bills and resolutions decided 60 to 40 or closer, newest first. The rule is the same for everyone and lives in `isKey` in app.js. It reads the wording of the motion, so unusual motions can be missed.
 - **Typical member** is the median among current members of the chamber with at least 100 eligible votes.
+- **Donor industries and votes**: for each current member of Congress, committee gifts sorted by industry beside the member’s final votes on a matching topic in the same two years. `updates/industries.py` holds the sorting rules and moneyvotes.js holds the topics. State and local officials show that this is missing. A match does not prove influence, and the page says so first.
 - **Scorecard**: every dashboard opens with the same 12 rows, from participation to promises. A missing record says so and why. Rows live in `scorecard` in scorecard.js.
 - **Issues** are matched from words in official titles and filter votes on dashboards, the vote list and Common ground.
 - **Voted both ways on one bill** lists measures where a member voted both ways on final votes in one session. **Spending** counts yea votes on final appropriations votes.
@@ -72,7 +73,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, scorecard.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, scorecard.js, moneyvotes.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 

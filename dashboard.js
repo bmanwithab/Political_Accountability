@@ -330,6 +330,7 @@ function dashboard(p) {
  ${conflicts(p, trades)}
  <h3>Disclosures and lobbying</h3><p>Full records are in the official databases. Search by name.</p><div class="links">${fed ? portals.federal() : portals.state()}</div>${filings(p)}${lobbyists(p)}`,
   );
+  add("moneyvotes", "Donor industries and votes", moneyVotes(p));
   if (races.length)
     add(
       "election",
