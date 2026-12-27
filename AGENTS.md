@@ -33,6 +33,8 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | voice/ | Separate service for accounts, mailed address codes and counts. Read voice/README.md first |
 | alerts.js | Email alerts page and the links that lead to it |
 | alerts/ | Separate service for the weekly email. Read alerts/README.md first |
+| ballot.js and ballot-data.js | Ballot guide. Rebuild the data file with tools/ballot.py after changing ballot/seed.json |
+| ballot/ | Ballot desk: candidates, private answer links and review. Runs inside the public container. Read ballot/README.md first |
 | unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
 | part*.js | Generated compressed snapshot. Load in numeric order. Never hand-edit individual records here |
 | communities.js | Separate generated Census estimates and margins of error |
@@ -144,3 +146,5 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Never add a verdict, rating or score to a claim search, and never print the claim as a heading or page title, because anyone can share a link with any text in it.
 - Never call an opposite vote a flip-flop or a change of mind. Keep the three kinds in changes.js apart and show a source for each side. A pair of statements needs the review described in research/README.md.
 - Entries in `sameTopic` in check.js must be neutral. Include the terms each side uses.
+- Ballot guide: list only candidates on an official list. Same rows, same questions and same due date for everyone in a race. Never edit, summarize or rank answers. Link a candidate to a dashboard only by source ID or a confirmed entry in `KNOWN` in tools/ballot.py. Never contact a candidate. The owner approves the questions and sends the links.
+- Run `python ballot/test_ballot.py` after changing ballot/ or ballot.js.

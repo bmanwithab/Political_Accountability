@@ -18,6 +18,7 @@ const pages = {
   money: "Campaign money",
   trades: "Stock trades",
   ethics: "Disclosures and lobbying",
+  ballot: "Ballot guide",
   elections: "2026 election results",
   community: "Community and local spending",
   local: "Local meeting records",
@@ -36,7 +37,7 @@ const sections = [
   ["Votes", ["votes", "unity", "voice"]],
   ["Bills", ["bills", "budget", "orders"]],
   ["Money", ["money", "trades", "ethics"]],
-  ["Elections", ["elections"]],
+  ["Elections", ["ballot", "elections"]],
   ["Local", ["community", "local", "schools"]],
   ["About", ["sources", "claims", "fix"]],
 ];
@@ -54,6 +55,8 @@ const shortNames = {
   money: "Campaigns",
   trades: "Stock trades",
   ethics: "Disclosures",
+  ballot: "Ballot guide",
+  elections: "2026 results",
   community: "Community",
   local: "Meetings",
   schools: "Schools",
@@ -537,7 +540,7 @@ function home() {
  <section><h2>Look something up</h2><div class="doors">${[
    ["check", "Is this true?", "Type something you heard about an official and see the votes, quotes and sources."],
    ["changes", "Position changes", "Where an official’s votes or statements differed, with both sources."],
-   ["elections", "2026 election results", "Who won each state and federal seat in November and December."],
+   ["ballot", "Ballot guide", "Who is running next, side by side, and who was on your 2026 ballot."],
    ["money", "Campaign money", "What federal candidates raised and spent, from FEC reports."],
    ["bills", "Georgia bills", "Every bill and resolution from the 2025–26 session, with its status."],
    ["compare", "Compare two officials", "See how often two members of a chamber voted the same way."],
@@ -862,7 +865,7 @@ function contest(x) {
       ([n, p, v, w]) =>
         `<div class="cand ${w ? "won" : ""}"><span>${esc(n)}${p ? ` <small>${esc(p === "Democrat" ? "Democratic" : p)}</small>` : ""}${w ? tag(/Amendment/.test(office) ? "Majority" : "Winner") : ""}</span>${v == null ? "<b>Votes not reported</b>" : `<b>${num(v)}${total ? ` <small>${ratio(v, total)}</small>` : ""}</b><i><u style="width:${total ? (100 * v) / total : 0}%"></u></i>`}</div>`,
     )
-    .join("")}${decided ? "" : `<p class="muted">${people.length > 1 ? "No candidate won outright. This race went to a runoff." : "The source does not list a result."}</p>`}<div class="links">${link(url, "Results")}</div></article>`;
+    .join("")}${decided ? "" : `<p class="muted">${people.length > 1 ? "No candidate won outright. This race went to a runoff." : "The source does not list a result."}</p>`}<div class="links">${link(url, "Results")}${people.length > 1 && !isMeasure(x) ? pageLink("ballot", "Candidates side by side", { c: pastKey(x) }) : ""}</div></article>`;
 }
 function record(x) {
   switch (route) {
@@ -1070,6 +1073,7 @@ const portals = {
 const special = {
   unity: unityPage,
   voice: voicePage,
+  ballot: ballotPage,
   community: communityPage,
   compare,
   alerts: alertsPage,
@@ -1108,6 +1112,7 @@ const special = {
  <h3>Promises and reviewed findings</h3><p>AI helps search for sources. Software checks that each quote is on the page it names. A person then checks the source before anything appears here, and we label these entries. Officials are researched one at a time, so having no entries says nothing about an official. ${pageLink("claims", "How promises are rated")}</p>
  <h3>Common ground</h3><p>Most voting Democrats and most voting Republicans from Georgia chose the same side. Opposite sides means their majorities differed. ${pageLink("unity", "Full method")}</p>
  ${voiceMethod()}
+ ${ballotMethod()}
  <h2>What is included</h2>
  <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills, sponsors and vetoes cover the 2025–26 regular session only.</p>
  <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>
