@@ -1634,6 +1634,237 @@ footer .muted a {
   }
 }
 
+/* Language */
+#lang {
+  flex: none;
+  padding-inline: 12px;
+}
+#lang abbr {
+  display: none;
+  text-decoration: none;
+}
+#inspanish {
+  background: var(--wash);
+  font-size: 14px;
+}
+#inspanish p {
+  margin-block: 0;
+  padding-block: 7px;
+}
+@media (max-width: 720px) {
+  #lang span {
+    display: none;
+  }
+  #lang abbr {
+    display: inline;
+  }
+  .top {
+    gap: 10px;
+  }
+}
+/* Small phones reach Saved through the menu. */
+@media (max-width: 480px) {
+  .saved {
+    display: none;
+  }
+}
+
+/* Report card. The sheet is US Letter less half-inch margins, at 96 pixels an inch. */
+@page {
+  size: letter;
+  margin: 0.5in;
+}
+.preview {
+  margin-top: 20px;
+  display: flow-root;
+}
+.sheet {
+  width: 720px;
+  height: 954px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-size: 11.5px;
+  line-height: 1.35;
+  outline: 1px solid var(--line);
+  outline-offset: 16px;
+  margin: 16px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.sheet > * {
+  flex: none;
+}
+.sheet p {
+  margin: 0;
+}
+.sheet small {
+  font-size: 11px;
+}
+.sheet > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 3px solid var(--pine);
+  padding-bottom: 5px;
+}
+.sheet > header b {
+  font-size: 16px;
+  color: var(--pine);
+}
+.sheet .identity {
+  flex: none;
+  gap: 16px;
+  padding: 10px 0;
+}
+.sheet .identity h2 {
+  font-size: 27px;
+  margin: 0 0 2px;
+}
+.sheet .identity p {
+  font-size: 14px;
+  color: var(--ink);
+}
+.sheet .big {
+  width: 66px;
+  height: 80px;
+  font-size: 24px;
+}
+.facts4 {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 14px;
+  background: var(--wash);
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+.facts4 > div > * {
+  display: block;
+}
+.facts4 span {
+  font-weight: 620;
+}
+.facts4 strong {
+  font-size: 24px;
+  line-height: 1.25;
+}
+.sheet h3 {
+  font-size: 13px;
+  margin: 9px 0 2px;
+  color: var(--pine);
+}
+.sheet dl {
+  margin: 0;
+}
+.sheet dl > div {
+  display: grid;
+  grid-template-columns: 165px 150px minmax(0, 1fr);
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 3px 0;
+}
+.sheet dt {
+  font-weight: 620;
+}
+.sheet dd {
+  margin: 0;
+  color: var(--soft);
+}
+.sheet dt + dd {
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.sheet .off dt + dd {
+  font-weight: 400;
+  font-size: inherit;
+  color: var(--soft);
+}
+.sheet .rule {
+  color: var(--soft);
+}
+.picked > div {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 3px 0;
+}
+.picked .pill {
+  font-size: 11px;
+  padding: 1px 6px;
+  justify-self: stretch;
+}
+.picked .what {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet > footer {
+  background: none;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: auto;
+  border-top: 3px solid var(--pine);
+  padding: 8px 0 0;
+  font-size: 11px;
+}
+.sheet .qr {
+  flex: none;
+  width: 92px;
+  height: 92px;
+}
+.sheet .url {
+  color: var(--pine);
+  font-weight: 620;
+  font-size: 13px;
+}
+.sheet.tight {
+  font-size: 10px;
+  line-height: 1.25;
+}
+.sheet.tight small,
+.sheet.tight > footer {
+  font-size: 9.5px;
+}
+.sheet.tight dl > div {
+  padding: 2px 0;
+}
+#card {
+  width: min(100%, 420px);
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+@media print {
+  .sheet {
+    zoom: 1 !important;
+    margin: 0;
+    outline: 0;
+  }
+  #inspanish {
+    display: none;
+  }
+  body:has(.sheet) .page > :not(#page),
+  body:has(.sheet) #page > :not(.preview) {
+    display: none;
+  }
+  body:has(.sheet) :is(main, .page, .preview) {
+    padding: 0;
+    margin: 0;
+    width: auto;
+    min-height: 0;
+  }
+  /* The site footer is hidden above. The sheet's own footer is part of the report. */
+  .sheet > footer {
+    display: flex;
+  }
+}
+
 /* Quoted passages in promises and reviewed findings */
 blockquote {
   margin: 8px 0;

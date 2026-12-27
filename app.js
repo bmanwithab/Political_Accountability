@@ -31,6 +31,7 @@ const pages = {
   changes: "Position changes",
   fix: "Report a correction",
   official: "Official dashboard",
+  report: "Report card",
   more: "All pages",
 };
 // Seven top-level sections. Related pages appear as tabs under the heading.
@@ -178,7 +179,12 @@ const hits = (hay, q) =>
   words(q)
     .trim()
     .split(" ")
-    .every((t) => !t || hay.includes(/^\d{1,3}$/.test(t) ? ` ${t} ` : " " + t));
+    .every(
+      (t) =>
+        !t ||
+        hay.includes(/^\d{1,3}$/.test(t) ? ` ${t} ` : " " + t) ||
+        (inEnglish(t) && hay.includes(" " + inEnglish(t))),
+    );
 const pick = (id, label, a, v, fn = "query()") =>
   `<label class="field"><span>${esc(label)}</span><select id="${id}" onchange="${fn}">${a
     .map((o) => (Array.isArray(o) ? o : [o, o]))
@@ -294,7 +300,7 @@ function render(keep = false) {
   scope = Object.hasOwn(P, args.get("id") || "") ? args.get("id") : "";
   state = {};
   limit = back ? back[1] : 24;
-  const at = route === "official" ? "people" : route === "bill" ? "now" : route,
+  const at = ["official", "report"].includes(route) ? "people" : route === "bill" ? "now" : route,
     section = sections.find((s) => s[1].includes(at));
   $("nav").innerHTML = sections
     .map(
@@ -317,13 +323,14 @@ function render(keep = false) {
     if (route === "unity") refreshUnity();
     if (route === "now") startNow();
     if (route === "community") showCommunity();
+    if (route === "report" && scope) startReport();
     if (route === "changes") setTimeout(() => $("allchanges") && drawAllChanges(8), 30);
   }
   if (route === "official" && scope) startDashboard();
   if (route === "home") startHome();
   main.querySelectorAll("form.finder").forEach(finder);
   document.title =
-    (route === "official" && scope ? P[scope].n : pages[route]) +
+    (route === "official" && scope ? P[scope].n : route === "report" && scope ? P[scope].n + " report card" : pages[route]) +
     " · Georgia Record";
   if (route === "bill") startBill();
   if (!keep) {
@@ -1079,6 +1086,7 @@ const portals = {
     link("https://lda.senate.gov/system/public/", "Federal lobbying reports"),
 };
 const special = {
+  report: reportPage,
   now: nowPage,
   unity: unityPage,
   voice: voicePage,
@@ -1175,6 +1183,7 @@ function prepare() {
 const unpack = (bytes) =>
   new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
 async function start() {
+  startLanguage();
   finder($("topfind"));
   loadPrefs();
   try {
@@ -1189,7 +1198,7 @@ async function start() {
     await loadLive();
     prepare();
     await loadFindings();
-    $("asof").textContent = updatedNote() || $("asof").textContent;
+    if (updatedNote()) $("asof").textContent = updatedNote();
     render();
   } catch (e) {
     console.error(e);

@@ -30,10 +30,17 @@
         >
         <form class="finder" id="topfind" role="search"></form>
         <a href="#my" class="saved" id="saved">Saved</a>
+        <button type="button" id="lang" lang="es" translate="no" aria-label="Ver en español" onclick="setLanguage(!language.on)"><span>Español</span><abbr>ES</abbr></button>
         <button id="menu" aria-expanded="false" aria-controls="nav" onclick="menuToggle()">Menu</button>
       </div>
       <nav class="wrap" id="nav" aria-label="Main"></nav>
     </header>
+    <div id="inspanish" lang="es" translate="no" hidden>
+      <p class="wrap">
+        Esta traducción se hizo con IA. Los títulos oficiales, documentos y citas aparecen en inglés, su idioma original.
+        <a href="#fix">Avísenos de un error</a>
+      </p>
+    </div>
     <main id="main" tabindex="-1">
       <div class="wrap loading" role="status">
         <h1>Opening Georgia’s records…</h1>
@@ -81,6 +88,8 @@
     <script src="part9.js"></script>
     <script src="part10.js"></script>
     <script src="part11.js"></script>
+    <script src="i18n.js"></script>
+    <script src="es.js"></script>
     <script src="records.js"></script>
     <script src="communities.js"></script>
     <script src="unity.js"></script>
@@ -94,6 +103,7 @@
     <script src="alerts.js"></script>
     <script src="ballot-data.js"></script>
     <script src="ballot.js"></script>
+    <script src="report.js"></script>
     <script src="dashboard.js"></script>
     <script src="billpages.js"></script>
     <script src="now.js"></script>

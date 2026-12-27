@@ -8,6 +8,20 @@ Choose the GitHub repository and main branch, Dockerfile build pack, root direct
 
 After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Internal navigation stays in the same tab. External sources, including PDFs, open in new tabs. Interactive filters, dialogs and save actions stay in place.
 
+## Spanish
+
+The Español button in the header translates the page in the browser. A browser set to Spanish starts in Spanish, and `?lang=es` in an address opens the site in Spanish. The app's code stays in English. i18n.js replaces each piece of finished text with its entry in es.js, keeping the numbers and dates. Official bill titles, motions, documents and quotes stay in English. Spanish search words such as “escuela” also find English titles.
+
+The entries were written by AI, and a bar at the top of every Spanish page says so. Have a fluent reader review es.js before promoting the Spanish site.
+
+`python tools/test_spanish.py` lists interface text that has no Spanish entry.
+
+## Report cards and sharing
+
+Each dashboard has a Report card button. It opens a one-page Letter sheet to print or save as a PDF, with the scorecard, the latest key votes and a QR code back to the dashboard, plus a square picture for social media. Both read the finished dashboard, so their numbers always match it. Votes the reader picked are left off.
+
+On the hosted site, the Share button copies a short address such as `/s/O000174`, or `/s/es/O000174` in Spanish. deploy/cards.py makes a page and a picture for each one during the Docker build, so a shared link shows the official's photo, name and office. The preview has no votes or totals, because those change daily and the pictures do not. These pages add about 100 MB to the image. The build also needs Docker Hub's `python:3.13-slim` image and PyPI.
+
 ## Email alerts
 
 People can follow offices and get a weekly email. Sign-up stays closed until the service in alerts/ is running and `ALERTS_URL` is set on the public site. See [alerts/README.md](alerts/README.md) for the setup.

@@ -47,6 +47,14 @@ expect /voice/status 204
 expect /alerts/status 204
 expect /ballot/desk 503
 expect /assets/missing.js 404
+# Link previews: one official in each language, one added after the build, and a missing picture.
+expect /s/O000174 200
+expect /s/es/O000174 200
+expect /s/new-official 200
+expect /s/es/new-official 200
+expect /s/img/es/O000174.jpg 200
+expect /s/img/en/nobody.jpg 404
+curl -s -H "Host: example.org" http://127.0.0.1:8080/s/O000174 | grep -q 'https://example.org/s/img/en/O000174.jpg' || fail "the link preview has no full picture address"
 docker rm -f gr-site >/dev/null
 
 # 2. Everything on. The services start with placeholder settings and contact nobody.

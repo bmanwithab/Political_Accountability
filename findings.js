@@ -50,7 +50,7 @@ function promiseRow(p) {
   const rated = list.filter((f) => f.outcome);
   return [
     `${num(list.length)} <small>${list.length === 1 ? "promise" : "promises"} found</small>`,
-    `${rated.length ? Object.entries(promiseOutcomes).map(([k, label]) => [label, rated.filter((f) => f.outcome === k).length]).filter((x) => x[1]).map(([label, n]) => `${label}: ${num(n)}.`).join(" ") : "None rated yet."} ${rated.length && rated.length < list.length ? `Not rated: ${num(list.length - rated.length)}.` : ""} These are the ones researched so far, not all they made.`,
+    `${rated.length ? Object.entries(promiseOutcomes).map(([k, label]) => [label, rated.filter((f) => f.outcome === k).length]).filter((x) => x[1]).map(([label, n]) => `<span>${label}: ${num(n)}.</span>`).join(" ") : "<span>None rated yet.</span>"} ${rated.length && rated.length < list.length ? `<span>Not rated: ${num(list.length - rated.length)}.</span>` : ""} <span>These are the ones researched so far, not all they made.</span>`,
     `<button type="button" class="link" onclick="jumpTo('findings')">See each one</button>`,
   ];
 }

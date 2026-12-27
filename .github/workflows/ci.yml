@@ -42,6 +42,7 @@ jobs:
           - { name: data, run: python tools/test_ui.py --part data }
           - { name: flows, run: python tools/test_ui.py --part flows }
           - { name: offline copy, run: python tools/bundle.py /tmp/Georgia-Record.html && python tools/test_ui.py /tmp/Georgia-Record.html --part flows }
+          - { name: Spanish, run: python tools/test_spanish.py }
           - { name: voting, run: python voice/test_browser.py }
           - { name: email alerts, run: python alerts/test_browser.py }
           - { name: ballot desk, run: python ballot/test_ballot.py }

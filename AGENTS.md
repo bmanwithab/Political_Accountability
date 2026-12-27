@@ -22,6 +22,9 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | app.js | Snapshot loading, hash routes, search, votes, comparisons, sources and browser preferences |
 | dashboard.js | Per-official dashboard sections, score formulas and chamber medians |
 | scorecard.js | Scorecard rows, issue matching, spending votes, election reminder and corrections log |
+| i18n.js and es.js | Spanish. i18n.js translates the finished page, es.js holds the text |
+| report.js | One-page report card, share image, QR code and share addresses |
+| deploy/cards.py | Link preview pages and pictures at /s/ID, made during the Docker build |
 | updates/update.py | Scheduled downloads that run in the public container. One function per source, each with a sanity check |
 | live.js | Merges downloaded records into the snapshot and shows donors, filings, lobbying and spending by place |
 | updates/industries.py and moneyvotes.js | Rules that sort donors into industries, and the vote topic shown beside each one |
@@ -146,6 +149,9 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Never let a downloaded name replace the person on an existing statewide page. Office ids outlast officeholders.
 - Donor industry rules read only a committee’s or employer’s own name and FEC type. Never sort by recipient, never hand-place a gift for one official, and never describe a vote as for or against an industry. Keep the “does not prove influence” note above the figures.
 - Do not publish the names of individual donors. Show committees, and employers in total.
+- Write new interface text in English and add its Spanish entry to es.js, or call `window.spanish?.({ "English": "Español" })` in your own script. Use sample numbers in entries. They match any number. Keep each sentence in one piece and put names and official titles in their own element. Then run `python tools/test_spanish.py`.
+- Never translate official titles, motions or quotes as if the translation were the record. Name offices rather than guess a person's gender.
+- Report cards and share images must take their numbers from the finished dashboard. Never include the reader's own votes, and never add a grade.
 - Never add a verdict, rating or score to a claim search, and never print the claim as a heading or page title, because anyone can share a link with any text in it.
 - Never call an opposite vote a flip-flop or a change of mind. Keep the three kinds in changes.js apart and show a source for each side. A pair of statements needs the review described in research/README.md.
 - Entries in `sameTopic` in check.js must be neutral. Include the terms each side uses.
