@@ -11,6 +11,9 @@ for file in *.css *.js; do
     cp "$file" "$out/$asset"
     sed -i "s|=\"$file\"|=\"$asset?rev=2\"|g" "$out/index.html"
 done
+# Empty records until the first update runs.
+mkdir -p "$out/live"
+for file in votes records bills status ballot; do echo '{}' > "$out/live/$file.json"; done
 # Reject an HTML reference missed by the Docker copy list.
 if grep -E '(src|href)="[a-zA-Z0-9_.-]+\.(css|js)"' "$out/index.html"; then
     echo "Unversioned resource in deployment" >&2

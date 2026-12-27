@@ -30,3 +30,55 @@ assert all(j in d["pics"] for j in p if not p[j]["s"])
 assert d["zip"]["30230"]["usHouse"][0]["district"] == 3
 assert len(d["school"]) == 180
 print({k: len(v) for k, v in d.items()})
+
+r = json.loads(
+    gzip.decompress(
+        base64.b64decode((root / "records.js").read_text().split('"')[1], validate=True)
+    )
+)
+assert {b[0] for b in d["bills"]} == set(r["bills"])
+assert set(r["congress"]) | set(r["contact"]) <= set(p)
+kinds = [b[0] for b in r["bills"].values()]
+assert kinds.count("signed") == r["governor"]["signed"] == 723
+assert kinds.count("vetoed") == len(r["governor"]["vetoes"]) == 19
+assert all(v[3] and v[4].startswith("https://gov.georgia.gov/") for v in r["governor"]["vetoes"])
+explained = json.loads((root / "tools/explanations.json").read_text())
+assert explained == {k: b[4] for k, b in r["bills"].items() if b[4]}
+
+# A rebuild must replace only the part scripts and leave the app scripts alone.
+source = (root / "tools/build.py").read_text()
+body = source[source.index("def refresh_part_scripts") : source.index("page.write_text")]
+scope = {"re": re}
+exec(body, scope)
+html = (root / "index.html").read_text()
+assert scope["refresh_part_scripts"](html, len(files)) == html
+grown = scope["refresh_part_scripts"](html, len(files) + 2)
+assert re.sub(r' *<script src="part\d+.js"></script>\n', "", grown) == re.sub(
+    r' *<script src="part\d+.js"></script>\n', "", html
+)
+assert f'part{len(files) + 1}.js' in grown
+# Every runtime script must ship in the container.
+docker = (root / "Dockerfile").read_text()
+for name in re.findall(r'src="([a-z-]+\.js)', html):
+    assert name in docker, name
+# Scripts share one global scope, so a name declared twice breaks the whole page.
+owners = {}
+for name in re.findall(r'src="([a-z-]+\.js)', html):
+    for word in re.findall(r"^(?:async )?(?:function\*?|const|let|class) ([\w$]+)", (root / name).read_text(encoding="utf-8"), re.M):
+        assert owners.setdefault(word, name) == name, f"{word} is declared in {owners[word]} and {name}"
+# The research service must offer the same officials.
+import officials
+
+assert officials.target.read_text(encoding="utf-8") == officials.text(), "Run python tools/officials.py"
+# Bill pages: quotes come in equal numbers from each side, each with a speaker and a source page.
+source = (root / "billpages.js").read_text()
+sides = source.split("sides: {")[1:]
+assert sides
+for block in sides:
+    favor, against = block.split("against:")
+    against = against.split("\n    },")[0]
+    count = [len(re.findall(r'"https://|wabe \+ "', x)) for x in (favor, against)]
+    assert count[0] == count[1] > 0, block[:200]
+for number in re.findall(r'^  "((?:[HS][BR]) \d+)":', source, re.M) + re.findall(r'^  "2025-2026\|(.+?)":', source, re.M):
+    assert number in r["bills"], number
+print("release checks passed")

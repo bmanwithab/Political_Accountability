@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Candidate questions · Georgia Record</title>
+<style>
+:root{--ink:#16211e;--soft:#52605b;--line:#d9e0dc;--wash:#f2f5f3;--pine:#0f4a3e;--pine-2:#1b6f5d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);background:#fff;font:16px/1.55 "Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-wrap:break-word}
+main{width:min(820px,100% - 40px);margin:32px auto 80px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.15;margin:0 0 12px}
+h2{font-size:23px;line-height:1.2;margin:0 0 8px}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--pine-2)}
+.muted,small{color:var(--soft)}
+input,textarea,select,button{font:inherit;color:inherit;max-width:100%}
+input:not([type=checkbox]),textarea{width:100%;border:1px solid #84968e;border-radius:8px;padding:9px 12px;background:#fff}
+button{border:1px solid #a9b8b1;border-radius:8px;background:#fff;min-height:44px;padding:8px 16px;font-weight:620;cursor:pointer}
+button:hover{background:var(--wash)}
+button.primary{background:var(--pine);border-color:var(--pine);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--pine-2);outline-offset:2px}
+label{display:block;font-weight:620;margin:0 0 14px}
+label small{display:block;font-weight:400}
+textarea{font-weight:400}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.check input{width:20px;height:20px;margin-top:3px;flex:none}
+.note{background:var(--wash);border-radius:10px;padding:14px 18px;margin:16px 0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+[hidden]{display:none!important}
+section{border-top:1px solid var(--line);padding:18px 0}
+textarea{min-height:150px;margin-top:8px}
+.over{color:#8a2a12;font-weight:700}
+</style>
+</head>
+<body>
+<main id="main"><p>Opening your page…</p></main>
+<script>
+"use strict";
+// The key sits after the # so it never reaches a server log.
+const key = location.hash.slice(1), main = document.getElementById("main");
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
+const longDay = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+const count = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+async function send(path, body) {
+  let r, data;
+  try {
+    r = await fetch("/ballot/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, ...body }) });
+    data = await r.json();
+  } catch {
+    throw new Error("The site didn’t answer. Your text is still here. Try again in a minute.");
+  }
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+function draw(d) {
+  const boxes = [], form = el("form");
+  main.replaceChildren(
+    el("p", { className: "muted" }, "Georgia Record. Independent and nonpartisan."),
+    el("h1", {}, d.office),
+    el("p", {}, `This page is for ${d.name}. Every candidate for this office gets the same questions. Answers for all candidates go up together after ${longDay(d.due)}, word for word.`),
+  );
+  if (d.received) main.append(el("div", { className: "note" }, `We have your answers, saved ${longDay(d.received)}.` + (d.open ? ` You can change them until the end of ${longDay(d.due)}, Georgia time.` : " They can no longer be changed here.")));
+  else if (!d.open) main.append(el("div", { className: "note" }, "This race is closed, so answers can’t be added."));
+  else if (d.late) main.append(el("div", { className: "note" }, `The due date was ${longDay(d.due)}. You can still answer once, and your answers will be marked as late.`));
+  d.questions.forEach((q, i) => {
+    const box = el("textarea", { value: d.answers[i], readOnly: !d.open }), left = el("small");
+    const tally = () => {
+      const n = count(box.value);
+      left.textContent = `${n} of ${d.words} words`;
+      left.className = n > d.words ? "over" : "";
+    };
+    box.oninput = tally;
+    tally();
+    boxes.push(box);
+    form.append(el("section", {}, el("label", {}, `${i + 1}. ${q}`, box, left)));
+  });
+  main.append(form);
+  if (!d.open) return;
+  const ok = el("input", { type: "checkbox" }), out = el("p", { role: "status" }), button = el("button", { className: "primary" }, "Save answers");
+  form.append(
+    el("label", { className: "check" }, ok, el("span", {}, "I am the candidate, or the candidate approved these answers for publication.")),
+    el("p", { className: "muted" }, "A question left blank is shown as blank. We don’t edit answers."),
+    el("div", { className: "tools" }, button), out,
+  );
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    button.disabled = true;
+    out.textContent = "Saving…";
+    try {
+      draw(await send("answer", { answers: boxes.map((b) => b.value), confirmed: ok.checked }));
+      scrollTo(0, 0);
+    } catch (error) {
+      out.textContent = error.message;
+      button.disabled = false;
+    }
+  };
+}
+send("mine").then(draw, (e) => main.replaceChildren(el("h1", {}, "We couldn’t open this page"), el("p", {}, e.message)));
+</script>
+</body>
+</html>

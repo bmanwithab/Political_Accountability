@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ballot desk · Georgia Record</title>
+<style>
+:root{--ink:#16211e;--soft:#52605b;--line:#d9e0dc;--wash:#f2f5f3;--pine:#0f4a3e;--pine-2:#1b6f5d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);background:#fff;font:16px/1.55 "Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-wrap:break-word}
+main{width:min(820px,100% - 40px);margin:32px auto 80px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.15;margin:0 0 12px}
+h2{font-size:23px;line-height:1.2;margin:0 0 8px}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--pine-2)}
+.muted,small{color:var(--soft)}
+input,textarea,select,button{font:inherit;color:inherit;max-width:100%}
+input:not([type=checkbox]),textarea{width:100%;border:1px solid #84968e;border-radius:8px;padding:9px 12px;background:#fff}
+button{border:1px solid #a9b8b1;border-radius:8px;background:#fff;min-height:44px;padding:8px 16px;font-weight:620;cursor:pointer}
+button:hover{background:var(--wash)}
+button.primary{background:var(--pine);border-color:var(--pine);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--pine-2);outline-offset:2px}
+label{display:block;font-weight:620;margin:0 0 14px}
+label small{display:block;font-weight:400}
+textarea{font-weight:400}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.check input{width:20px;height:20px;margin-top:3px;flex:none}
+.note{background:var(--wash);border-radius:10px;padding:14px 18px;margin:16px 0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+[hidden]{display:none!important}
+main{width:min(960px,100% - 40px)}
+.race,.person{border-top:1px solid var(--line);padding:18px 0}
+.race{border-top:3px solid var(--pine);margin-top:28px}
+.person:first-child{border-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 18px}
+details{margin:12px 0}
+summary{cursor:pointer;font-weight:620;color:var(--pine-2)}
+blockquote{margin:0 0 12px;white-space:pre-line}
+#say{position:sticky;top:0;z-index:2;background:var(--pine);color:#fff;padding:12px 18px;border-radius:0 0 10px 10px;margin:0}
+textarea.letter{min-height:520px}
+</style>
+</head>
+<body>
+<main>
+<p id="say" role="status" hidden></p>
+<h1>Ballot desk</h1>
+<p>List each race and its candidates, send everyone the same questions, then read and publish what comes back. The site shows a race’s answers all at once, after its due date and only when every candidate has been asked.</p>
+<div id="app"><p>Opening…</p></div>
+</main>
+<script>
+"use strict";
+let S, letter = null;
+const app = document.getElementById("app"), say = document.getElementById("say");
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter((k) => k !== null && k !== undefined && k !== ""));
+  return e;
+};
+const longDay = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+let timer;
+function tell(text) {
+  say.textContent = text;
+  say.hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => (say.hidden = true), 8000);
+}
+async function act(action, body, done) {
+  try {
+    const r = await fetch("/ballot/desk/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    S = data.state;
+    if (data.key) letter = { candidate: body.candidate, url: location.origin + "/ballot/answer#" + data.key };
+    draw();
+    tell(done);
+  } catch (e) {
+    tell(e.message);
+  }
+}
+const button = (label, run, main) => el("button", { type: "button", className: main ? "primary" : "", onclick: run }, label);
+const field = (name, label, value = "", props = {}, hint = "") => el("label", {}, label, hint && el("small", {}, hint), el("input", { name, value, ...props }));
+const tick = (name, label, checked) => el("label", { className: "check" }, el("input", { type: "checkbox", name, checked: !!checked }), el("span", {}, label));
+function form(fields, label, send) {
+  const f = el("form", {}, el("div", { className: "grid" }, ...fields), el("button", { className: "primary" }, label));
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(f));
+    for (const box of f.querySelectorAll("[type=checkbox]")) data[box.name] = box.checked;
+    send(data);
+  };
+  return f;
+}
+// Redrawing after each step must not close what the owner has open.
+function fold(id, title, ...kids) {
+  const d = el("details", { id }, el("summary", {}, title), ...kids);
+  d.open = !!document.getElementById(id)?.open;
+  return d;
+}
+const raceForm = (c = {}) =>
+  form(
+    [
+      field("office", "Office", c.office, { required: true, placeholder: "Mayor of Stockbridge" }),
+      field("date", "Election day", c.date, { type: "date", required: true }),
+      field("county", "County", c.county, { required: true }),
+      field("city", "City, if it is a city race", c.city),
+      field("opens", "Sign-up opens", c.opens, { type: "date" }),
+      field("closes", "Sign-up closes", c.closes, { type: "date" }),
+      field("source", "Link to the election notice", c.source, { type: "url", required: true }),
+      field("sourceName", "Who published it, and when", c.sourceName, { required: true }),
+      field("about", "One line about the seat", c.about),
+    ],
+    c.id ? "Save changes" : "Add race",
+    (d) => act("contest", { ...d, id: c.id }, "Race saved."),
+  );
+const personForm = (contest, p = {}) =>
+  form(
+    [
+      field("name", "Name as printed on the ballot", p.name, { required: true }),
+      field("party", "Party", p.party, {}, "Leave empty for a nonpartisan race."),
+      field("job", "Occupation on the sign-up form", p.job),
+      field("web", "Campaign website", p.web, { type: "url" }),
+      field("id", "Their dashboard on this site", p.id, {}, "Paste the link. Only if you are sure it is the same person."),
+      tick("inc", "Holds this office now", p.inc),
+    ],
+    p.name ? "Save changes" : "Add candidate",
+    (d) => act("candidate", { ...d, contest, candidate: p.candidate }, "Candidate saved."),
+  );
+const invitation = (c, p, url) => `Subject: Questions for candidates for ${c.office}
+
+Dear ${p.name},
+
+Georgia Record is an independent, nonpartisan website that shows Georgians who represents them and who is running. We are asking every candidate for ${c.office} the same questions.
+
+Your private link:
+${url}
+
+Please answer by the end of ${longDay(c.due)}. Each answer can be up to 150 words, and you can change your answers until then. All candidates’ answers go up together after that date. We print them word for word and don’t edit them. If we don’t hear from you, the page will say that no answer was received.
+
+Please don’t share the link, because anyone who has it can answer for you. Reply to this message with any question.
+
+Thank you,
+`;
+function person(c, p) {
+  const state = p.out ? "Withdrew" : p.received ? { new: "Answered. Waiting for you to read it", published: "Published", held: "Held back" }[p.state] : p.asked ? "Asked, no answer yet" : p.link ? "Link made, not sent" : "Not asked";
+  const row = el("div", { className: "person" }, el("h3", {}, p.name), el("p", { className: "muted" }, [p.party, p.inc && "Incumbent", state, p.asked && `Sent ${longDay(p.asked)} to ${p.asked_to}`, p.received && `Received ${longDay(p.received)}`].filter(Boolean).join(" · ")));
+  if (letter?.candidate === p.candidate && !p.out) {
+    const box = el("textarea", { className: "letter", value: invitation(c, p, letter.url) });
+    row.append(
+      el("div", { className: "note" }, el("b", {}, "Copy this now. The link is shown only once."), box,
+        el("div", { className: "tools" }, button("Copy message", async () => { await navigator.clipboard.writeText(box.value); tell("Copied. Send it to the contact on the candidate’s sign-up form."); }, true))),
+    );
+  }
+  if (!p.out && p.link && !p.asked)
+    row.append(form([field("to", "Where you sent it", "", { required: true }, "Use the contact on the official sign-up form, so the answer comes from the campaign.")], "Mark as sent", (d) => act("asked", { ...d, candidate: p.candidate }, "Marked as sent.")));
+  if (p.answers) {
+    const reason = el("input", { ariaLabel: "Reason, shown on the site" });
+    row.append(
+      fold("a" + p.candidate, "Read the answers", ...p.answers.flatMap((a, i) => [el("h3", {}, c.questions[i]), el("blockquote", {}, a || "Left blank.")]),
+        el("p", { className: "muted" }, "Answers can’t be edited. Hold one back only if it didn’t come from the campaign or breaks the law, never because of its opinion. The reason is shown on the site."),
+        el("div", { className: "tools" }, button("Publish word for word", () => act("review", { candidate: p.candidate, answers: p.answers, publish: true }, "Approved. It appears with the others after the due date."), true)),
+        el("label", {}, "Reason for holding it back", reason), button("Hold back", () => act("review", { candidate: p.candidate, answers: p.answers, reason: reason.value }, "Held back."))),
+    );
+  }
+  const tools = el("div", { className: "tools" });
+  if (!p.out) tools.append(button(p.link ? "Replace link" : "Make private link", () => (!p.asked || confirm("The link you already sent will stop working. Continue?")) && act("link", { candidate: p.candidate }, "Link made. Copy the message below the name.")));
+  tools.append(button(p.out ? "Back in the race" : p.link ? "Withdrew" : "Remove", () => act("out", { candidate: p.candidate }, "Done.")));
+  row.append(tools, fold("e" + p.candidate, "Edit details", personForm(c.id, p)));
+  return row;
+}
+function race(c) {
+  const asked = c.candidates.filter((p) => !p.out && p.asked).length, all = c.candidates.filter((p) => !p.out).length;
+  return el("section", { className: "race" },
+    el("h2", {}, c.office),
+    el("p", { className: "muted" }, [`Election ${longDay(c.date)}`, c.opens && `sign-up ${longDay(c.opens)} to ${longDay(c.closes)}`, `${asked} of ${all} asked`, c.due && `answers due ${longDay(c.due)}`, c.shown && "answers are public"].filter(Boolean).join(" · ")),
+    c.due && !c.shown && S.today > c.due && asked < all ? el("div", { className: "note" }, "The due date has passed, but nothing is public because someone hasn’t been asked. Extend the date and send them the questions.") : null,
+    ...c.candidates.map((p) => person(c, p)),
+    c.shown ? null : fold("n" + c.id, "Add a candidate", el("p", {}, "Add everyone on the official sign-up list, not people who have only announced."), personForm(c.id)),
+    c.shown ? null : fold("d" + c.id, c.due ? "Extend the due date" : "Set the due date", form([field("due", "Answers due", c.due, { type: "date", required: true }, `At least ${S.minDays} days away, the same for everyone.`)], "Save date", (d) => act("due", { ...d, id: c.id }, "Due date saved."))),
+    fold("r" + c.id, "Edit race", raceForm(c), el("div", { className: "tools" }, button("Remove race", () => confirm(`Remove ${c.office}?`) && act("remove-contest", { id: c.id }, "Race removed.")))),
+  );
+}
+function draw() {
+  const q = el("textarea", { value: S.questions.list.join("\n\n"), rows: 18, ariaLabel: "Questions, with an empty line between them" });
+  const list = () => q.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  const questions = fold("questions", S.questions.approved ? `Questions, approved ${longDay(S.questions.approved)}` : "Questions, waiting for your approval",
+    el("p", {}, "Leave an empty line between questions. Each race keeps the questions it had when its first link was made, so everyone in it gets the same ones."), q,
+    el("div", { className: "tools" }, button("Approve these questions", () => act("questions", { list: list(), approve: true }, "Questions approved."), true), button("Save as draft", () => act("questions", { list: list() }, "Draft saved."))));
+  if (!S.questions.approved) questions.open = true;
+  app.replaceChildren(
+    ...(S.kept ? [] : [el("div", { className: "note" }, el("b", {}, "Nothing here is kept yet. "), "Add a storage volume at /data to the site in Coolify, or every race, link and answer is lost at the next deployment.")]),
+    questions, ...S.contests.map(race),
+    el("section", { className: "race" }, fold("newrace", "Add a race", raceForm())),
+  );
+}
+fetch("/ballot/desk/state").then(async (r) => {
+  S = await r.json();
+  draw();
+}).catch(() => (app.textContent = "The ballot desk didn’t answer. Reload to try again."));
+</script>
+</body>
+</html>

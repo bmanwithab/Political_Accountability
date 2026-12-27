@@ -447,15 +447,20 @@ for i in range(0, len(s), 400000):
     )
 snap = s
 page = out / "index.html"
-s = page.read_text()
-s = re.sub(
-    r'<script src="part0.js"></script>.*?<script src="app.js"></script>',
-    lambda m: "\n".join(
-        f'<script src="part{i}.js"></script>'
-        for i in range((len(snap) + 399999) // 400000)
+
+
+def refresh_part_scripts(html, count):
+    """Swap only the generated part scripts. Every other script keeps its place."""
+    tags = "\n".join(
+        f'    <script src="part{i}.js"></script>' for i in range(count)
     )
-    + '\n<script src="app.js"></script>',
-    s,
-    flags=re.S,
-)
-page.write_text(s)
+    html, n = re.subn(
+        r'(?:[ \t]*<script src="part\d+\.js"></script>\s*?\n)+',
+        lambda m: tags + "\n",
+        html,
+    )
+    assert n == 1, "Expected one block of part scripts in index.html"
+    return html
+
+
+page.write_text(refresh_part_scripts(page.read_text(), (len(snap) + 399999) // 400000))

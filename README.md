@@ -1,12 +1,79 @@
-# Georgia Record · v0.2.0 beta
+# Georgia Record · v0.3.0 beta
 
 Search Georgia offices, compare recorded votes and examine financial and local records. This independent static app includes an offline snapshot dated December 27, 2026. No account, API key, ads, analytics, external fonts or server database. External citations and GitHub correction drafts open only when selected.
 
 ## Coolify
 
-Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. No database, PHP runtime, build variables or persistent volume are needed. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
+Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. The site itself needs no database, PHP runtime, build variables or persistent volume. Set the optional `RESEARCH_URL` variable to show findings approved in the [research service](research/README.md). Set `VOICE_URL` only to open constituent voting. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
 
 After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Internal navigation stays in the same tab. External sources, including PDFs, open in new tabs. Interactive filters, dialogs and save actions stay in place.
+
+## Email alerts
+
+People can follow offices and get a weekly email. Sign-up stays closed until the service in alerts/ is running and `ALERTS_URL` is set on the public site. See [alerts/README.md](alerts/README.md) for the setup.
+
+## Automatic updates
+
+The public container runs `updates/update.py` beside nginx. It checks each source on its own schedule and writes JSON files under `/live/`, which the browser reads at startup. A source that fails or returns too few records keeps its last good copy. The Sources page shows when each one last worked. Without these files the site uses its built-in snapshot.
+
+| Records | Source | Checked |
+|---|---|---|
+| Votes, legislators, Congress, statewide offices, local officials, meetings, orders, stock trades | VoteGA | Daily |
+| Campaign totals, committee gifts, outside spending | FEC bulk files | Every 3 days |
+| House financial disclosure filings | Clerk of the House | Every 3 days |
+| Lobbyist giving that names a member (LD-203) | lda.gov | Weekly |
+| School spending per student, all districts | NCES | Monthly |
+| Federal contracts and grants by county and ZIP | USAspending.gov | Monthly |
+
+Optional Coolify settings:
+
+- A storage volume at `/data` keeps the last good copies across deployments. Without it the lists refill after each deployment, which can take over an hour.
+- `FEC_API_KEY`, free from [api.data.gov](https://api.data.gov/signup/), adds the employers of a campaign’s donors, and sorts the largest ones by industry. Without it only committee gifts are sorted, which can understate money tied to an industry for members who turn down company committees.
+- `LDA_API_KEY`, free from [lda.gov](https://lda.gov/api/register/), makes lobbying updates faster.
+- `OPENSTATES_API_KEY`, free from [Open States](https://open.pluralpolicy.com/accounts/profile/), adds Georgia committee meetings to the What’s happening now page. Without it the page links to the official schedules.
+- `UPDATES=off` turns updates off.
+
+The server must be able to reach raw.githubusercontent.com, www.votega.org, unitedstates.github.io, www.fec.gov and its storage, disclosures-clerk.house.gov, lda.gov, nces.ed.gov and api.usaspending.gov.
+
+Not updated automatically: bills introduced in the new Congress, election results, portraits and AI summaries. Those need a new snapshot. A new statewide officeholder gets a new page, and the previous page keeps its record.
+
+## Is this true?
+
+`#check` takes a claim in plain words and lists the votes, bills, filings and reviewed quotes that bear on it. It reads names, years, bill numbers, act names and topic words in the browser, so nothing is sent to a server and it works offline. It never gives a verdict, and it says what it could not check. `sameTopic` in check.js pairs everyday words with the terms used in official titles.
+
+## Position changes
+
+`#changes` and a section on every dashboard with votes compare each member's final votes by rule. Votes on the same motion, on the same title in a later session, and on different steps of one bill are listed apart, because bill text often changes between steps. Changes in statements come from the [research service](research/README.md#position-changes). Each needs two dated quotes, a second reviewer with a different political viewpoint and a request to the office for its explanation.
+
+## Ballot guide
+
+Elections opens on the ballot guide: coming races, election dates, and every 2026 race with its candidates side by side. Set `BALLOT_PASSWORD` (12 characters or more) and a storage volume at `/data` on the site in Coolify to turn on the ballot desk at `/ballot/desk`, where you list candidates, send them the same questions and publish their answers. Details are in ballot/README.md.
+
+## Release 0.3.0
+
+A rebuilt interface for public use. The data snapshot and the participation formula are unchanged.
+
+- Every official has one page with everything on it, in a fixed order: key facts, votes, voting patterns, bills, executive orders or local records, money, the 2026 result for the seat, then background and sources. A section appears when there are records for it.
+- **Key votes** are final votes on bills and resolutions decided 60 to 40 or closer, newest first. The rule is the same for everyone and lives in `isKey` in app.js. It reads the wording of the motion, so unusual motions can be missed.
+- **Typical member** is the median among current members of the chamber with at least 100 eligible votes.
+- **Donor industries and votes**: for each current member of Congress, committee gifts sorted by industry beside the member’s final votes on a matching topic in the same two years. `updates/industries.py` holds the sorting rules and moneyvotes.js holds the topics. State and local officials show that this is missing. A match does not prove influence, and the page says so first.
+- **Scorecard**: every dashboard opens with the same 13 rows, from participation to promises. A missing record says so and why. Rows live in `scorecard` in scorecard.js.
+- **Issues** are matched from words in official titles and filter votes on dashboards, the vote list and Common ground.
+- **Voted both ways on one bill** lists measures where a member voted both ways on final votes in one session. **Spending** counts yea votes on final appropriations votes.
+- records.js adds final outcomes and lead sponsors for 2025–26 Georgia measures, bills introduced in the 119th Congress through November 25, 2026, 723 signatures, 19 vetoes with the governor’s reasons, and office contacts.
+- AI-written summaries of 65 Georgia measures with close votes are in tools/explanations.json. They use only the official title and abstract and are labeled wherever they appear.
+- The election page makes a calendar reminder in the browser. Report a correction lists the corrections already made.
+- Search accepts names in any order, ballot names such as Buddy Carter, places, ZIP and ZIP+4. ZIP results list the most likely district first with its share of the ZIP.
+- Yea is always pine and nay is always gold. Parties are listed alphabetically and never color-coded.
+- Filters are kept in the address, and Back returns to the same list and closes an open roll call.
+
+Data handling fixed in this release:
+
+- David Scott and Marjorie Taylor Greene voted in 2025–26 but are missing from the source’s roster for it, so their votes were left out of party majorities. Their previous seat and party are now carried forward and labeled. U.S. House party comparisons for 2025–26 change slightly.
+- A suspended state representative was hidden from ZIP results. They now appear, marked as suspended.
+- Five officials with a second record from earlier legislative service are joined by hand in `earlierRecord`. Never extend that list by matching names alone.
+- Georgia bills that died when the session ended were shown as pending or passed. They now show their final outcome.
+- FEC records for the same person and cycle are listed separately, because adding them counted transfers twice.
 
 ## Release 0.2.0
 
@@ -23,9 +90,9 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use My record to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, scorecard.js, moneyvotes.js, ballot.js, ballot-data.js, voice.js, alerts.js, dashboard.js, findings.js, changes.js, check.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
-Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open two officials from the same chamber and choose Add to comparison. Open a roll call to record your own position. Click Sources to audit the datasets.
+Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 
 ## What the snapshot covers
 
@@ -39,11 +106,11 @@ Try ZIP 30230, then verify your exact district using the state link. Search HB 9
 | Local | 1,703 keyword matches and 180 school districts | Selected published meetings. Troup school board, county commission and Hogansville council listings supplement VoteGA |
 | Other | 3,908 executive orders and 275 contests | 2020–26 orders, 2026 general and runoff results |
 
-Counts reflect the available sources, which have different cutoffs. Missing records do not imply a zero, absence or wrongdoing. ZIPs use 2023 plans and can span districts. Profile party and seat use the latest available listing, while motion details use the session roster. The homepage highlights the governor and two US Senate seats by office. Listings are alphabetized by displayed name. All parties use the same filters, calculations and visual treatment.
+Counts reflect the available sources, which have different cutoffs. Missing records do not imply a zero, absence or wrongdoing. ZIPs use 2023 plans and can span districts. Profile party and seat use the latest available listing, while motion details use the session roster. The homepage lists four statewide offices and both US Senate seats by office. Listings are alphabetized by displayed name. All parties use the same filters, calculations and visual treatment.
 
 A Georgia roll covering multiple bills counts once per source roll ID and session. Historical congressional codes 1 and 6 mean yea and nay. Code 0 is excluded. Other statuses remain separate. Both comparison denominators require shared binary choices. Recognized speaker elections are excluded. Motion hints are simple reading aids based on wording. Read the document version and motion before interpreting a decision.
 
-This beta does not verify residency or collect public votes. It has no representative district poll, automated misconduct or conflict judgment, promise grade, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign disclosures, lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
+Voting by residents who confirm a home address is built but closed until the service in voice/ is set up. See voice/README.md. Its answers are voluntary, so the app has no representative district poll, automated misconduct or conflict judgment, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign disclosures, lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
 
 ## Source and reuse notes
 
@@ -64,7 +131,7 @@ python -m playwright install chromium
 python tools/test_ui.py
 ```
 
-Set CHROME to a local Chromium executable if desired. Tests check source joins, snapshot counts, mobile overflow, routes, a specific bill, ZIP search, comparison and personal selections.
+Set CHROME to a local Chromium executable if desired. The browser test has three independent parts that can run at the same time with `--part layout`, `--part data` and `--part flows`. Tests check source joins, every dashboard, snapshot counts, mobile overflow, routes, a specific bill, ZIP search, comparison and personal selections.
 
 Refresh in a separate checkout. The import targets these specific sessions. Network sources can change or advance to a different session. Review source dates and terms, run checks and update scope text and regression counts before publishing any refresh. The fetcher skips cached files. Use a fresh raw folder for new inputs.
 
@@ -83,3 +150,7 @@ Office history shows the session, chamber, district where applicable, party, vot
 The Docker build runs deploy/package.sh and assigns each CSS and JavaScript file a URL derived from its contents. The HTML response uses no-store. Unchanged assets keep their URLs. Keep Cloudflare configured to respect origin headers for the homepage and index.html. The footer build ID identifies the packaged web content, so documentation-only commits keep the same ID.
 
 Run `python tools/test_package.py` on Linux to verify cache invalidation. Run `TEST_URL=http://127.0.0.1:8080/ python tools/test_ui.py` against a local container to exercise the deployed layout. Compare the footer build ID with the packaging log if a deployment looks stale.
+
+## Current session and bill pages
+
+`#now` shows Georgia bills after the 2025–26 session, what is waiting for a vote, committee meetings and how to comment. `#bill?id=SB%2068&s=2025-2026` is one page per bill. Newer bills come from `live/bills.json`, which the updater rebuilds daily and the browser loads only on those pages. When a new two-year term opens, VoteGA lists its sessions and the updater picks them up without a new snapshot. Quotes, cost estimates and “who it affects” text live in `billpages.js`. New bills show the official summary until someone adds an entry there.
