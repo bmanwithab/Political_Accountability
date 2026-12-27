@@ -1,4 +1,4 @@
-# Georgia Record · v0.2.0 beta
+# Georgia Record · v0.3.0 beta
 
 Search Georgia offices, compare recorded votes and examine financial and local records. This independent static app includes an offline snapshot dated December 27, 2026. No account, API key, ads, analytics, external fonts or server database. External citations and GitHub correction drafts open only when selected.
 
@@ -7,6 +7,24 @@ Search Georgia offices, compare recorded votes and examine financial and local r
 Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. No database, PHP runtime, build variables or persistent volume are needed. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
 
 After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Internal navigation stays in the same tab. External sources, including PDFs, open in new tabs. Interactive filters, dialogs and save actions stay in place.
+
+## Release 0.3.0
+
+A rebuilt interface for public use. The data snapshot and the participation formula are unchanged.
+
+- Every official has one page with everything on it, in a fixed order: key facts, votes, voting patterns, bills, executive orders or local records, money, the 2026 result for the seat, then background and sources. A section appears when there are records for it.
+- **Key votes** are final votes on bills and resolutions decided 60 to 40 or closer, newest first. The rule is the same for everyone and lives in `isKey` in app.js. It reads the wording of the motion, so unusual motions can be missed.
+- **Typical member** is the median among current members of the chamber with at least 100 eligible votes.
+- Search accepts names in any order, ballot names such as Buddy Carter, places, ZIP and ZIP+4. ZIP results list the most likely district first with its share of the ZIP.
+- Yea is always pine and nay is always gold. Parties are listed alphabetically and never color-coded.
+- Filters are kept in the address, and Back returns to the same list and closes an open roll call.
+
+Data handling fixed in this release:
+
+- David Scott and Marjorie Taylor Greene voted in 2025–26 but are missing from the source’s roster for it, so their votes were left out of party majorities. Their previous seat and party are now carried forward and labeled. U.S. House party comparisons for 2025–26 change slightly.
+- A suspended state representative was hidden from ZIP results. They now appear, marked as suspended.
+- Five officials with a second record from earlier legislative service are joined by hand in `earlierRecord`. Never extend that list by matching names alone.
+- FEC records for the same person and cycle are listed separately, because adding them counted transfers twice.
 
 ## Release 0.2.0
 
@@ -23,9 +41,9 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use My record to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
-Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open two officials from the same chamber and choose Add to comparison. Open a roll call to record your own position. Click Sources to audit the datasets.
+Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 
 ## What the snapshot covers
 
@@ -39,7 +57,7 @@ Try ZIP 30230, then verify your exact district using the state link. Search HB 9
 | Local | 1,703 keyword matches and 180 school districts | Selected published meetings. Troup school board, county commission and Hogansville council listings supplement VoteGA |
 | Other | 3,908 executive orders and 275 contests | 2020–26 orders, 2026 general and runoff results |
 
-Counts reflect the available sources, which have different cutoffs. Missing records do not imply a zero, absence or wrongdoing. ZIPs use 2023 plans and can span districts. Profile party and seat use the latest available listing, while motion details use the session roster. The homepage highlights the governor and two US Senate seats by office. Listings are alphabetized by displayed name. All parties use the same filters, calculations and visual treatment.
+Counts reflect the available sources, which have different cutoffs. Missing records do not imply a zero, absence or wrongdoing. ZIPs use 2023 plans and can span districts. Profile party and seat use the latest available listing, while motion details use the session roster. The homepage lists four statewide offices and both US Senate seats by office. Listings are alphabetized by displayed name. All parties use the same filters, calculations and visual treatment.
 
 A Georgia roll covering multiple bills counts once per source roll ID and session. Historical congressional codes 1 and 6 mean yea and nay. Code 0 is excluded. Other statuses remain separate. Both comparison denominators require shared binary choices. Recognized speaker elections are excluded. Motion hints are simple reading aids based on wording. Read the document version and motion before interpreting a decision.
 
@@ -64,7 +82,7 @@ python -m playwright install chromium
 python tools/test_ui.py
 ```
 
-Set CHROME to a local Chromium executable if desired. Tests check source joins, snapshot counts, mobile overflow, routes, a specific bill, ZIP search, comparison and personal selections.
+Set CHROME to a local Chromium executable if desired. The browser test has three independent parts that can run at the same time with `--part layout`, `--part data` and `--part flows`. Tests check source joins, every dashboard, snapshot counts, mobile overflow, routes, a specific bill, ZIP search, comparison and personal selections.
 
 Refresh in a separate checkout. The import targets these specific sessions. Network sources can change or advance to a different session. Review source dates and terms, run checks and update scope text and regression counts before publishing any refresh. The fetcher skips cached files. Use a fresh raw folder for new inputs.
 

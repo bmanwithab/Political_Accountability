@@ -3,50 +3,65 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#103f39" />
+    <meta name="theme-color" content="#0f4a3e" />
+    <meta
+      name="description"
+      content="Look up any Georgia official. See how they voted, what they sponsored and who funds them, with a source for every record. Nonpartisan."
+    />
     <title>Georgia Record · Public accountability</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=0.3.0" />
   </head>
   <body>
-    <header>
+    <a class="skip" href="#main" onclick="event.preventDefault();$('main').focus()">Skip to content</a>
+    <header class="site">
       <div class="wrap top">
         <a href="#home" class="logo"
-          ><svg width="38" height="39" viewBox="0 0 40 40" aria-hidden="true">
-            <rect width="40" height="40" rx="10" fill="#10473f" />
+          ><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+            <rect width="40" height="40" rx="9" fill="#0f4a3e" />
             <path
-              fill="#ffd185"
+              fill="#f0b23e"
               d="M6 15L20 6l14 9zm2 15h24v3H8zM10 18h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4z"
             /></svg
-          >Georgia Record<small>BETA</small></a
-        ><select
-          aria-label="All sections"
-          id="menu"
-          onchange="if (this.value) go(this.value);"
-        ></select
-        ><button id="saved" onclick="go('my')">☆ My record</button>
+          ><span>Georgia Record</span></a
+        >
+        <form class="finder" id="topfind" role="search"></form>
+        <a href="#my" class="saved" id="saved">Saved</a>
+        <button id="menu" aria-expanded="false" aria-controls="nav" onclick="menuToggle()">Menu</button>
       </div>
-      <nav class="wrap" id="nav"></nav>
+      <nav class="wrap" id="nav" aria-label="Main"></nav>
     </header>
-    <main class="wrap" id="main">
-      <div class="panel">
-        <h2>Opening Georgia’s records…</h2>
+    <main id="main" tabindex="-1">
+      <div class="wrap loading" role="status">
+        <h1>Opening Georgia’s records…</h1>
+        <p>About 4 MB of public records load once, then every page is instant.</p>
         <progress></progress>
       </div>
+      <noscript><div class="wrap">Georgia Record needs JavaScript to open its records.</div></noscript>
     </main>
-    <footer class="wrap">
-      Independent public data project · Snapshot December 27, 2026 ·
-      <a href="#sources">Sources &amp; limitations</a><br />Adapted from
-      <a target="_blank" rel="noopener noreferrer" href="https://www.votega.org/">VoteGA.org</a> under
-      <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a
-      >, UCLA Voteview, the FEC and public offices. No government affiliation.
+    <footer>
+      <div class="wrap">
+        <p>
+          <b>Independent and nonpartisan.</b> No government affiliation, no ads, no tracking. Records are a snapshot from
+          December 27, 2026.
+        </p>
+        <p>
+          <a href="#sources">Sources and limits</a> <a href="#fix">Report a correction</a> <a href="#more">All pages</a>
+        </p>
+        <p class="muted">
+          Adapted from <a target="_blank" rel="noopener noreferrer" href="https://www.votega.org/">VoteGA.org</a> under
+          <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/"
+            >CC BY-SA 4.0</a
+          >, UCLA Voteview, the FEC and public offices.
+        </p>
+      </div>
     </footer>
-    <dialog id="detail">
+    <dialog id="detail" aria-label="Roll call details">
       <div class="bar">
-        <button id="back" onclick="prev()">← Back</button
-        ><button onclick="detail.close()">Close ×</button>
+        <b>Roll call</b><button onclick="closeDetail()">Close</button>
       </div>
       <section id="inside"></section>
     </dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
     <script>
       const chunks = [];
     </script>
@@ -63,8 +78,8 @@
     <script src="part10.js"></script>
     <script src="part11.js"></script>
     <script src="communities.js"></script>
-    <script src="unity.js"></script>
-    <script src="dashboard.js"></script>
-    <script src="app.js"></script>
+    <script src="unity.js?v=0.3.0"></script>
+    <script src="dashboard.js?v=0.3.0"></script>
+    <script src="app.js?v=0.3.0"></script>
   </body>
 </html>

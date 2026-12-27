@@ -30,3 +30,21 @@ assert all(j in d["pics"] for j in p if not p[j]["s"])
 assert d["zip"]["30230"]["usHouse"][0]["district"] == 3
 assert len(d["school"]) == 180
 print({k: len(v) for k, v in d.items()})
+
+# A rebuild must replace only the part scripts and leave the app scripts alone.
+source = (root / "tools/build.py").read_text()
+body = source[source.index("def refresh_part_scripts") : source.index("page.write_text")]
+scope = {"re": re}
+exec(body, scope)
+html = (root / "index.html").read_text()
+assert scope["refresh_part_scripts"](html, len(files)) == html
+grown = scope["refresh_part_scripts"](html, len(files) + 2)
+assert re.sub(r' *<script src="part\d+.js"></script>\n', "", grown) == re.sub(
+    r' *<script src="part\d+.js"></script>\n', "", html
+)
+assert f'part{len(files) + 1}.js' in grown
+# Every runtime script must ship in the container.
+docker = (root / "Dockerfile").read_text()
+for name in re.findall(r'src="([a-z]+\.js)', html):
+    assert name in docker, name
+print("release checks passed")

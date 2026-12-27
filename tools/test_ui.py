@@ -1,128 +1,241 @@
+"""Browser regression checks.
+
+Usage: python tools/test_ui.py [exported.html or http URL] [--part layout|data|flows]
+Leave out --part to run all three. The parts are independent and can run at the same time.
+"""
+
 from playwright.sync_api import sync_playwright
 import os, sys
+
+args = sys.argv[1:]
+part = args.pop(args.index("--part") + 1) if "--part" in args else ""
+args = [a for a in args if a != "--part"]
+target = args[0] if args else "index.html"
+base = target if target.startswith("http") else "file://" + os.path.abspath(target)
+READY = "typeof D !== 'undefined' && !!D && opened"
 
 with sync_playwright() as w:
     b = w.chromium.launch(executable_path=os.getenv("CHROME"), args=["--no-sandbox"])
     p = b.new_page(viewport={"width": 390, "height": 844})
+    p.set_default_timeout(7000)
     errs = []
     p.on("pageerror", lambda e: errs.append(str(e)))
-    p.on("console", lambda m: print(m.text[:200]) if m.type == "error" else None)
-    p.goto(
-        "file://" + os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "index.html")
-    )
-    p.wait_for_timeout(1200)
-    print(p.locator("body").inner_text()[:340])
-    assert p.locator("#search").count() == 1
+    p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    ev = p.evaluate
 
-    def action(s):
-        p.evaluate(s)
-        p.wait_for_timeout(130)
+    def open_at(h):
+        p.goto("about:blank")
+        p.goto(base + h)
+        p.wait_for_function(READY)
 
-    p.set_default_timeout(7000)
-    p.locator('a[href="#official?id=O000174"]').first.click()
-    profile = p
-    profile.wait_for_selector(".dial")
-    print(profile.locator(".rating").inner_text())
-    profile.set_viewport_size({"width":1280,"height":940})
-    def check_header(page):
-        header = page.locator(".profile-header")
-        page.mouse.move(1, 1)
-        colors = "el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]"
-        normal = header.evaluate(colors)
-        assert normal[0] != normal[1]
-        for target in (".identity", ".rating", ".identity a"):
-            header.locator(target).hover()
-            assert header.evaluate(colors) == normal, target
+    def go(h):
+        ev("h => { fresh = true; location.hash = h }", h)
+        p.wait_for_timeout(120)
 
-    check_header(profile)
-    profile.screenshot(path="/tmp/view.png")
-    profile.evaluate("go('official','','','','ga-governor')")
-    profile.locator(".identity h1", has_text="Brian Kemp").wait_for()
-    check_header(profile)
-    profile.set_viewport_size({"width": 390, "height": 844})
-    check_header(profile)
-    assert len(p.context.pages) == 1
-    source = p.locator(".identity a").first
-    url = source.get_attribute("href")
-    p.context.route(url, lambda r: r.fulfill(body="External source test"))
-    with p.expect_popup() as outside:
-        source.click()
-    assert outside.value.url.rstrip("/") == url.rstrip("/")
-    outside.value.close()
-    assert p.evaluate("route==='official'")
-    p.locator('nav a[href="#unity"]').click()
-    p.wait_for_selector("#ch")
-    for ch in ["GA House","GA Senate","US House","US Senate"]:
-        p.select_option('#ch',label=ch)
-        assert p.evaluate("analyticalRows.every(x=>x.n>=2&&!(x.same&&x.split)&&(!x.same||x.both))")
-    p.select_option('#uy',label='2025')
-    assert p.locator('#summary').inner_text().count('N/A')>=2
-    p.select_option('#focusMember',value="O000174")
-    assert p.evaluate("activePairs[0].k==='W000790'")
-    p.locator("#partners button").first.click()
-    assert p.evaluate("eligible.length===activePairs[0].n")
-    action("go('community')")
-    assert '3,246' in p.locator('#population').inner_text()
-    assert p.locator('#place option').count()==835
-    assert p.locator('#townRows article').count()==13
-    p.context.route("**/*.pdf*",lambda route:route.fulfill(body="PDF tab test"))
-    with p.expect_popup() as pdf:
-        p.locator('#townRows a').first.click()
-    assert ".pdf" in pdf.value.url
-    pdf.value.close()
-    assert p.evaluate("route==='community'")
-    for x in p.evaluate("Object.keys(pages)"):
-        action("go('" + x + "')")
-        assert p.evaluate("document.body.scrollWidth") <= 390
-        assert p.evaluate("""Array.from(document.links).every(a =>
-            a.getAttribute('href').startsWith('#') ? !a.target :
-            a.target === '_blank' && a.relList.contains('noopener'))""")
-        assert not p.locator('a[href*="github.com"],a[href$=".csv"],a[href$=".json"],a[href$=".zip"]').count()
-        print(
-            x,
-            p.evaluate("document.body.scrollWidth"),
-            p.locator("#count").all_text_contents(),
-            errs[:2],
-        )
-    for id in ["O000174","W000790","835"]:
-        action("show('person','"+id+"')")
-        assert '<a href' not in p.locator('.profile-header').inner_text()
-        p.locator('.history summary').click()
-        assert p.locator('.history .term').count() >= 3
-        assert p.evaluate('document.body.scrollWidth<=390')
-        if id=="O000174":
-            assert "Courtesy U.S. Senate Historical Office" in p.locator('.profile-header').inner_text()
-            assert "117th Congress" in p.locator('.history').inner_text()
-            print(p.locator('.history').inner_text()[:550])
-            p.locator(".history a").filter(has_text="View 2021 votes").first.click()
-            p.wait_for_selector("#results .record")
-            assert len(p.context.pages) == 1
-            assert p.evaluate("items.length>0&&items.every(v=>v.b==='US Senate' && v.t.startsWith('2021') && v.v.O000174)")
-            p.go_back()
-            p.wait_for_selector(".profile-header")
-        else:
-            action("detail.close()")
-    action("go('bills','HB 974')")
-    assert p.locator("#count").inner_text() == "1 results"
-    p.get_by_text("Find motions", exact=True).click()
-    p.wait_for_timeout(300)
-    assert p.evaluate(
-        "items.length>0&&items.every(v=>v.k==='2025-2026'&&v.docs.some(d=>d[0]==='HB 974'))"
-    )
-    action("go('people','30230')")
-    assert "Brian Jack" in p.locator("#results").inner_text()
+    def text(s):
+        return p.locator(s).first.inner_text()
 
-    print(p.locator("#results").inner_text()[:240])
-    action("show('person','O000174')")
-    action("toggle('O000174','star');toggle('O000174','pair');toggle('W000790','pair')")
-    action("go('compare')")
-    print(p.locator("main").inner_text()[:380])
-    action("show('vote',state.diff[0].id)")
-    p.locator("dialog .tools button").first.click()
-    action("go('my')")
-    print(p.locator("main").inner_text()[:370])
-    action("go('home')")
-    p.set_viewport_size({"width": 1360, "height": 940})
-    assert p.locator(".hero").count() == 1
-    print(errs)
-    assert not errs
+    open_at("")
+    # Home: finder first, then votes, agreement and people.
+    p.wait_for_selector("#agree .agree")
+    assert p.locator(".hero input").count() == 1
+    assert p.locator(".agree").count() == 4
+
+    if part in ("", "layout"):
+        # Every route: no sideways scroll, link rules, no raw data links.
+        for width in (360, 390, 768, 1280):
+            p.set_viewport_size({"width": width, "height": 900})
+            for route in ev("Object.keys(pages)"):
+                go("#" + route + ("?id=O000174" if route == "official" else ""))
+                assert ev("document.documentElement.scrollWidth <= innerWidth"), (route, width)
+                assert ev("""[...document.links].every(a => a.getAttribute('href').startsWith('#') ? !a.target :
+                    a.target === '_blank' && a.relList.contains('noopener'))"""), route
+                assert ev("document.querySelectorAll('h1').length") == 1, route
+                assert not p.locator('a[href*="github.com"],a[href$=".csv"],a[href$=".json"],a[href$=".zip"]').count()
+
+    if part in ("", "data"):
+        # Scoring fixtures: exclusions, ties, missing values and exact denominators.
+        ev("""() => {
+          const h = party => [['2025-2026', 'GA House', '1', party]];
+          window.saveP = P;
+          P = {a:{id:'a',n:'A',h:h('Democrat')},b:{id:'b',n:'B',h:h('Republican')},c:{id:'c',n:'C',h:h('Republican')}};
+          const v = (id, q, votes) => ({id, q, b:'GA House', k:'2025-2026', t:'2025-01-01', docs:[['HB 1','x','']], v:votes});
+          window.fx = dashboardMetrics(P.a, [
+            v('1','PASSAGE',{a:'Y',b:'Y',c:'Y'}), v('2','PASSAGE',{a:'N',b:'Y',c:'Y'}),
+            v('3','PASSAGE',{a:'Y',b:'Y',c:'N'}), v('4','PASSAGE',{a:'X',b:'Y'}),
+            v('5','PASSAGE',{a:'P'}), v('6','PASSAGE',{a:'E'}), v('7','PASSAGE',{a:'B'}),
+            v('8','Election of the Speaker',{a:'Y'})]);
+          window.fz = dashboardMetrics(P.a, [v('9','PASSAGE',{a:'E'})]);
+          P = window.saveP;
+        }""")
+        fx = ev("fx")
+        assert (fx["counted"], fx["cast"], fx["across"], fx["common"], fx["excused"], fx["score"]) == (5, 3, 2, 1, 1, 60), fx
+        assert ev("fz.score") is None
+        # Snapshot totals, exercised for both parties.
+        got = ev("['O000174','C001103'].map(id => [metrics(P[id]).cast, metrics(P[id]).counted, metrics(P[id]).score])")
+        assert got[0] == [2537, 2637, 96.2], got
+        assert got[1][1] > 5000
+        # No member votes without a party for that session.
+        assert ev("D.votes.every(v => Object.keys(v.v).every(id => P[id].h.some(h => parseInt(h[0]) === sessionStart(v) && h[1] === v.b)))")
+
+        # Every single dashboard renders with the same section order and no template leaks.
+        bad = ev("""() => { const order = ['votes','patterns','bills','orders','local','money','election','background'], bad = [];
+          for (const p of all) { state = {}; const html = dashboard(p).replace(/data:image[^"]+/g, ''),
+            keys = [...html.matchAll(/id="s-(\\w+)"/g)].map(m => order.indexOf(m[1]));
+            if (keys.some((k, i) => k < 0 || (i && k <= keys[i - 1]))) bad.push(p.id + ' order');
+            if (/undefined|NaN|\\[object|>null/.test(html)) bad.push(p.id + ' leak'); }
+          return bad }""")
+        assert not bad, bad[:10]
+
+    if part in ("", "flows"):
+        # Dashboard: facts first, filters, direct reload, no header hover change.
+        open_at("#official?id=O000174")
+        assert "96.2%" in text(".factsheet") and "2,537 of 2,637" in text(".factsheet")
+        assert ev("document.querySelector('.factsheet').getBoundingClientRect().top < innerHeight")
+        assert "Courtesy U.S. Senate Historical Office" in text("#s-background")
+        assert "<a href" not in text("#s-background")
+        assert ev("getComputedStyle(document.querySelector('.banner')).color !== getComputedStyle(document.querySelector('.banner')).backgroundColor")
+        p.fill("#vq", "Protect College Sports Act")
+        p.locator("#theirvotes .note button").click()
+        assert "S. 4668" in text("#theirvotes")
+        p.fill("#vq", "")
+        p.locator('#lenses [data-k="missed"]').click()
+        assert ev("[...document.querySelectorAll('#theirvotes .pill')].every(x => ['Not voting','Present','Excused'].includes(x.textContent))")
+        p.locator('.side [data-k="money"]').click()
+        p.wait_for_timeout(150)
+        assert ev("Math.abs(document.querySelector('#s-money').getBoundingClientRect().top) < 220")
+
+        # Roll call dialog: Back closes it, choices persist, external links open a new tab.
+        p.locator('#lenses [data-k="key"]').click()
+        p.locator("#theirvotes .title").first.click()
+        assert ev("detail.open")
+        p.locator("#yours button").first.click()
+        assert ev("Object.keys(JSON.parse(localStorage.getItem('ga-record-1')).choice).length") == 1
+        p.go_back()
+        p.wait_for_timeout(200)
+        assert not ev("detail.open") and ev("route === 'official' && scope === 'O000174'")
+        assert "Compared with you" in text("#s-patterns")
+        p.locator("#theirvotes .title").first.click()
+        p.locator(".bar button").click()
+        p.wait_for_timeout(200)
+        assert ev("!detail.open && !history.state?.vote")
+        p.locator("#theirvotes .title").first.click()
+        member = p.locator("#members a").last
+        name = member.inner_text()
+        member.click()
+        p.wait_for_timeout(200)
+        assert name in text("h1") and not ev("detail.open")
+        assert len(p.context.pages) == 1
+        site = p.locator(".banner .source").first
+        url = site.get_attribute("href")
+        p.context.route(url.rstrip("/") + "**", lambda r: r.fulfill(body="External source test"))
+        with p.expect_popup() as outside:
+            site.click()
+        outside.value.close()
+
+        # Moved between offices, carried-forward roster, suspended, former and unknown officials.
+        go("#official?id=ga-lt-governor")
+        assert "as a member of the Georgia Senate" in text(".factsheet") and p.locator("#s-votes .vote").count()
+        go("#official?id=805")
+        assert "Lieutenant Governor" in text(".note")
+        go("#official?id=S001157")
+        assert "2025–2026" in text("#s-background") and "Former member" in text(".banner")
+        go("#official?id=5003")
+        assert "suspended" in text(".note")
+        go("#official?id=835")
+        assert ev("new Set(P['835'].h.map(h => h[1])).size") == 2
+        go("#official?id=nobody")
+        assert "couldn’t find" in text("h1") and p.locator(".page .finder input").count()
+
+        # Finder: suggestions, keyboard, ballot names, ZIP and ZIP+4.
+        go("#home")
+        p.fill(".hero input", "hank john")
+        assert "Hank Johnson" in text(".hero li")
+        p.keyboard.press("ArrowDown")
+        p.keyboard.press("Enter")
+        p.wait_for_timeout(200)
+        assert "Hank Johnson" in text("h1")
+        for q in ("30230", "30230-1234"):
+            go("#home")
+            p.fill(".hero input", q)
+            p.keyboard.press("Enter")
+            p.wait_for_selector(".group")
+            assert "Brian Jack" in text("#results") and "88%" in text("#results")
+            shares = ev("state.groups.map(g => g[1].map(x => x[1] ?? 0))")
+            assert all(s == sorted(s, reverse=True) for s in shares)
+        assert ev("Object.values(D.zip).some(z => z.stateHouse?.some(x => x.district === 113)) && all.some(p => p.b === 'GA House' && p.d === '113' && current(p))")
+        go("#people")
+        p.fill("#q", "ossoff jon")
+        assert text("#count") == "1 result"
+        p.fill("#q", "")
+        p.select_option("#body", "Local")
+        assert ev("items.length > 400 && items.every(x => x.b === 'Local')")
+        p.select_option("#party", "Nonpartisan")
+        assert ev("items.length > 50")
+
+        # Filters live in the address: reload and Back both restore them.
+        assert "b=Local" in p.url and "p=Nonpartisan" in p.url
+        n = ev("items.length")
+        p.locator("#results .person").first.click()
+        p.wait_for_selector(".banner")
+        p.go_back()
+        p.wait_for_selector("#results")
+        assert ev("items.length") == n
+        open_at("#people?b=Local&p=Nonpartisan")
+        assert ev("items.length") == n
+
+        # Bills and votes.
+        go("#bills?q=HB+974")
+        assert text("#count") == "1 result"
+        p.get_by_text("Floor votes", exact=True).click()
+        p.wait_for_selector(".vote")
+        assert ev("items.length > 0 && items.every(v => v.docs.some(d => d[0] === 'HB 974'))")
+        go("#votes?q=H.R.+1")
+        assert ev("items.length > 0 && items.every(v => v.docs.some(d => norm(d[0]) === 'hr1'))")
+        assert ev("D.votes.every((v, i, a) => !i || a[i-1].t > v.t || (a[i-1].t === v.t && (a[i-1].b !== v.b || a[i-1].r >= v.r)))")
+        grouped = ev("D.votes.find(v => v.docs.length > 5).id")
+        ev("id => show('vote', id)", grouped)
+        assert "covered all the measures" in text("#inside")
+        assert p.locator("#inside .docs > div").count() == ev("id => V[id].docs.length", grouped)
+        ev("closeDetail()")
+        p.wait_for_timeout(200)
+
+        # Common ground, including a single-party delegation and voting partners.
+        go("#unity")
+        for ch in ["GA House", "GA Senate", "US House", "US Senate"]:
+            p.select_option("#ch", ch)
+            assert ev("analyticalRows.every(x => x.n >= 2 && !(x.same && x.split) && (!x.same || x.both))")
+        p.select_option("#uy", "2025")
+        assert text("#summary").count("N/A") >= 2
+        p.select_option("#focusMember", "O000174")
+        assert ev("activePairs[0].k === 'W000790'")
+        p.locator("#partners button").first.click()
+        assert ev("eligible.length === activePairs[0].n")
+
+        # Compare, saved records and local pages.
+        go("#compare?b=US+Senate")
+        p.select_option("#cmp0", "O000174")
+        p.select_option("#cmp1", "W000790")
+        assert "2,390 of 2,445" in text(".big-line")
+        go("#official?id=O000174")
+        p.get_by_role("button", name="Save", exact=True).click()
+        go("#my")
+        assert "Jon Ossoff" in text("main") and " of 1" in text("main")
+        go("#community")
+        assert "3,246" in text("#population")
+        assert p.locator("#place option").count() == 835
+        assert p.locator("#townRows article").count() == 13
+        p.fill("#placeQuery", "Coweta")
+        assert "Coweta County" in text("#population")
+        go("#elections?q=151")
+        assert "went to a runoff" in text("#results")
+
+        # Mobile menu.
+        p.set_viewport_size({"width": 390, "height": 844})
+        p.locator("#menu").click()
+        p.locator("#nav a", has_text="Money").click()
+        p.wait_for_timeout(150)
+        assert ev("route === 'money'") and not p.locator("#nav").is_visible()
+    b.close()
+    assert not errs, errs[:5]
+    print("UI checks passed for", base)
