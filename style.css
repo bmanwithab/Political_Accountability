@@ -1369,6 +1369,7 @@ footer .muted a {
 }
 .sides blockquote {
   margin: 0 0 16px;
+  border: 0;
   padding: 14px 16px;
   background: var(--wash);
   border-radius: 10px;
