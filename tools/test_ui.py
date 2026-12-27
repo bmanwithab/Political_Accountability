@@ -82,7 +82,7 @@ with sync_playwright() as w:
         assert ev("D.votes.every(v => Object.keys(v.v).every(id => P[id].h.some(h => parseInt(h[0]) === sessionStart(v) && h[1] === v.b)))")
 
         # Every single dashboard renders with the same section order and no template leaks.
-        bad = ev("""() => { const order = ['score','votes','patterns','changes','voice','bills','orders','local','money','election','background'], bad = [];
+        bad = ev("""() => { const order = ['score','votes','patterns','changes','voice','bills','orders','local','money','moneyvotes','election','background'], bad = [];
           for (const p of all) { state = {}; const html = dashboard(p).replace(/data:image[^"]+/g, ''),
             keys = [...html.matchAll(/id="s-(\\w+)"/g)].map(m => order.indexOf(m[1]));
             if (keys.some((k, i) => k < 0 || (i && k <= keys[i - 1]))) bad.push(p.id + ' order');
@@ -107,6 +107,10 @@ with sync_playwright() as w:
             f(v('PASSAGE','Y'), v('PASSAGE','Y')), g(v('PASSAGE','Y'), v('PASSAGE','N','s2')), g(v('PASSAGE','Y'), v('PASSAGE','N'))] }""")
         assert kinds == ["same", "step", "step", "", 2, 0], kinds
         assert ev("['Remove from Local Calendar', 'ADOPTION OF THE COMMITTEE SUBSTITUTE', 'ADOPTION BY SUBSTITUTE'].map(q => guide({ q })[3])") == ["step", "step", "final"]
+        # Donor topics: every group has a test, and nobody without sorted gifts gets a figure.
+        assert ev("Object.values(donorGroups).every(([, , t]) => t instanceof RegExp || issueNames[t])")
+        assert ev("Object.values(donorGroups).every(([, , t]) => D.votes.some(v => v.b.startsWith('US') && isFinal(v) && onTopic(v, t)))")
+        assert ev("all.every(p => moneyVotes(p).startsWith(giftNote) && !moneyVotes(p).includes('class=\"gift\"'))")
         # Issue matching covers a fair share of final votes and skips nominations.
         assert ev("D.votes.filter(v => guide(v)[3] === 'nominee').every(v => !issuesOf(v).length)")
         assert ev("(a => a.filter(v => issuesOf(v).length).length / a.length)(D.votes.filter(isFinal))") > 0.4
@@ -374,6 +378,22 @@ with sync_playwright() as w:
         money = text("#s-money")
         for said in ("FIRST PAC", "$7,500", "EMORY UNIVERSITY", "Outside spending against", "Stock trade report", "FIRST LOBBY LLC"):
             assert said in money, said
+        # Donor industries beside votes. The fixture's gifts are listed in tools/test_updates.py.
+        assert ev("giftsIn(P.C001103, 2026).industries.health[0]") == 7500
+        assert "does not prove influence" in text("#s-moneyvotes .note") and "Quote" not in text("#gifts .gift")
+        gift = p.locator('#gifts .gift[data-k="health"]')
+        assert "$7,500" in gift.inner_text() and "Typical Georgia member of the U.S. House: $7,500" in gift.inner_text()
+        gift.locator("summary", has_text="Read the votes").click()
+        p.wait_for_timeout(150)
+        assert gift.locator(".vote").count() == ev("topicVotes(P.C001103, 'health', 2026).length")
+        assert ev("topicVotes(P.C001103, 'health', 2026).every(v => /^202[56]/.test(v.t) && isFinal(v) && issuesOf(v).includes('health'))")
+        assert "Not sorted" in text("#gifts") and "from people who work for 1 listed employer" in text('#gifts .gift[data-k="education"]')
+        ev("() => { const g = live.money.givers.C001103; g[2024] = { ...g[2026] }; refresh() }")
+        p.locator('#giftcycles [data-k="2024"]').click()
+        assert "2023 and 2024" in text("#gifts")
+        go("#official?id=O000174")
+        assert "Typical Georgia member" not in text("#gifts")  # two senators are too few for a median
+        go("#official?id=C001103")
         assert "Top committee: FIRST PAC" in text("#s-score") and "20 filings" in text("#s-score")
         assert ev("P.O000174.votes.some(v => v.k === '120') && P.O000174.h.some(h => parseInt(h[0]) === 2027)")
         assert ev("years[0] === '2028' && sessionStart(D.votes.find(v => v.k === '2028 special')) === 2027")

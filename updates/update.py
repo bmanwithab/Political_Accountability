@@ -20,6 +20,9 @@ import urllib.error, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import industries
+
 LIVE = Path(os.getenv("LIVE_DIR", "/usr/share/nginx/html/live"))
 STATE = Path(os.getenv("STATE_DIR", "/data"))
 VOTEGA = "https://raw.githubusercontent.com/Votega/ga-"
@@ -250,7 +253,8 @@ def money(old):
                 [y, r[0], r[1], r[4], r[5], r[7], r[17], r[27], ids.get(r[0], "")]
                 for r in table(f"{FEC}{y}/weball{yy}.zip") if len(r) > 27 and r[18] == "GA" and r[0][:1] in "HS"
             ]  # fmt: skip
-            names = {r[0]: [r[1], r[13] if len(r) > 13 else ""] for r in table(f"{FEC}{y}/cm{yy}.zip")}
+            filers = {r[0]: r for r in table(f"{FEC}{y}/cm{yy}.zip") if len(r) > 13}
+            names = {k: [r[1], r[13]] for k, r in filers.items()}
             sums = collections.defaultdict(lambda: collections.defaultdict(float))
             for r in table(f"{FEC}{y}/pas2{yy}.zip"):
                 # 24K and 24Z are gifts to the campaign. 24E and 24A are separate spending for and against it.
@@ -271,23 +275,34 @@ def money(old):
             entry = givers.setdefault(who, {}).setdefault(str(y), {})
             entry[kind] = [[names.get(c, [c, ""])[0], names.get(c, ["", ""])[1], round(t), c] for t, c in top[:10]]
             entry[kind + "All"] = [len(top), round(sum(t for t, _ in top))]
+            if kind == "gave":
+                entry["industries"] = industries.group([
+                    (industry(filers.get(c)), t, [*names.get(c, [c, ""]), round(t), c]) for t, c in top
+                ])  # fmt: skip
         for candidate, committee in pcc.items():
             who = ids[candidate]
             got = employers(committee, y)
             if got:
-                givers.setdefault(who, {}).setdefault(str(y), {})["employers"] = got
+                entry = givers.setdefault(who, {}).setdefault(str(y), {})
+                entry["employers"] = got[:10]
+                entry["jobs"] = industries.group([(industries.by_name(name), t, [name, t]) for name, t, _ in got])
     need(len(rows) >= 50, "Campaign totals are too short")
     need(len(givers) >= 8, "Committee gifts matched too few officials")
     return {"rows": rows, "givers": givers}
 
 
+def industry(r):
+    """Columns 8, 9 and 12 of the FEC committee file are its designation, type and organization type."""
+    return industries.committee(r[1], r[13], kind=r[9], role=r[8], org_type=r[12]) if r else "unsorted"
+
+
 def employers(committee, y):
     query = urllib.parse.urlencode(
-        dict(committee_id=committee, cycle=y, sort="-total", per_page=20, api_key=os.environ["FEC_API_KEY"])
+        dict(committee_id=committee, cycle=y, sort="-total", per_page=100, api_key=os.environ["FEC_API_KEY"])
     )
     rows = get("https://api.open.fec.gov/v1/schedules/schedule_a/by_employer/?" + query)["results"]
     skip = re.compile(r"^(null|n/?a|none|not employed|unemployed|retired|self.?employed|self|homemaker|information requested.*|requested|student)?$", re.I)
-    return [[r["employer"], round(r["total"]), r["count"]] for r in rows if not skip.match((r["employer"] or "").strip())][:10]
+    return [[r["employer"], round(r["total"]), r["count"]] for r in rows if not skip.match((r["employer"] or "").strip())]
 
 
 # ---------------------------------------------------------------- Disclosures and lobbying

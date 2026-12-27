@@ -24,6 +24,7 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | scorecard.js | Scorecard rows, issue matching, spending votes, election reminder and corrections log |
 | updates/update.py | Scheduled downloads that run in the public container. One function per source, each with a sanity check |
 | live.js | Merges downloaded records into the snapshot and shows donors, filings, lobbying and spending by place |
+| updates/industries.py and moneyvotes.js | Rules that sort donors into industries, and the vote topic shown beside each one |
 | records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
 | tools/explanations.json | Labeled AI summaries of Georgia measures |
 | check.js | "Is this true?" claim search. Reads a claim and finds matching records, with no verdict |
@@ -135,6 +136,7 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Label constituent answers as voluntary and always show how many people answered. Never call them a poll, adjust them, or blend them into the participation score. Keep the ten-answer minimum and the once-a-day update in voice/server.py, because they protect individual answers.
 - Run `python tools/test_updates.py DIR` after changing updates/update.py. Copy DIR into the packaged site's live/ folder and run `tools/test_ui.py URL --part live`.
 - Never let a downloaded name replace the person on an existing statewide page. Office ids outlast officeholders.
+- Donor industry rules read only a committee’s or employer’s own name and FEC type. Never sort by recipient, never hand-place a gift for one official, and never describe a vote as for or against an industry. Keep the “does not prove influence” note above the figures.
 - Do not publish the names of individual donors. Show committees, and employers in total.
 - Never add a verdict, rating or score to a claim search, and never print the claim as a heading or page title, because anyone can share a link with any text in it.
 - Never call an opposite vote a flip-flop or a change of mind. Keep the three kinds in changes.js apart and show a source for each side. A pair of statements needs the review described in research/README.md.

@@ -1083,6 +1083,47 @@ details.inline a {
   column-gap: 32px;
 }
 
+/* Donor industries beside votes */
+.gift {
+  border-top: 1px solid var(--line);
+  padding: 18px 0;
+}
+.gift h3,
+.gift h4 {
+  margin: 0 0 8px;
+}
+.gift p {
+  margin-bottom: 6px;
+}
+.gift .sum {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.gift .stack {
+  margin: 10px 0 8px;
+}
+.gift .two:has([open] > .votes) > div:last-child {
+  grid-column: 1/-1;
+  margin-top: 14px;
+}
+.gift .vote.mine {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+.gift .vote.mine .splits {
+  grid-column: 2;
+}
+@media (max-width: 720px) {
+  .gift .two {
+    gap: 14px;
+  }
+  .gift .vote.mine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gift .vote.mine .splits {
+    grid-column: 1;
+  }
+}
+
 /* Elections */
 #results:has(.contest) .rows,
 .contests {
