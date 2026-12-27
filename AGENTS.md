@@ -31,6 +31,8 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | changes.js | Position changes: vote comparisons by rule, and reviewed statement pairs |
 | voice.js | Constituent answers, ratings, alignment and the Your voice page |
 | voice/ | Separate service for accounts, mailed address codes and counts. Read voice/README.md first |
+| alerts.js | Email alerts page and the links that lead to it |
+| alerts/ | Separate service for the weekly email. Read alerts/README.md first |
 | unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
 | part*.js | Generated compressed snapshot. Load in numeric order. Never hand-edit individual records here |
 | communities.js | Separate generated Census estimates and margins of error |
@@ -132,6 +134,7 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Run `python tools/records.py CACHE_DIR` to rebuild records.js. Its inputs are listed at the top of the script.
 - Scorecard rows are identical for every official. Never blend rows into one grade, and never mark a promise kept or broken without a dated quote, public evidence and a reviewed method.
 - Write explanations in tools/explanations.json only from the official title and abstract. Describe what the measure does. Do not argue for or against it.
+- Weekly emails use the same vote rules as the site. Change `motionGuide`, `isFinal`, `isKey`, `canVote` or `ballotNames` in app.js together with alerts/digest.py, then run `python alerts/test_browser.py`. Never add tracking to an email, and never join the email list to constituent voting.
 - Add every data fix to `corrections` in scorecard.js.
 - Label constituent answers as voluntary and always show how many people answered. Never call them a poll, adjust them, or blend them into the participation score. Keep the ten-answer minimum and the once-a-day update in voice/server.py, because they protect individual answers.
 - Run `python tools/test_updates.py DIR` after changing updates/update.py. Copy DIR into the packaged site's live/ folder and run `tools/test_ui.py URL --part live`.

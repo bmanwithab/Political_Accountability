@@ -8,6 +8,7 @@ const pages = {
   people: "Find officials",
   compare: "Compare two officials",
   my: "Saved officials and votes",
+  alerts: "Email alerts",
   votes: "Votes",
   unity: "Common ground and divides",
   voice: "Your voice",
@@ -31,7 +32,7 @@ const pages = {
 };
 // Seven top-level sections. Related pages appear as tabs under the heading.
 const sections = [
-  ["Officials", ["people", "check", "changes", "compare", "my"]],
+  ["Officials", ["people", "check", "changes", "compare", "my", "alerts"]],
   ["Votes", ["votes", "unity", "voice"]],
   ["Bills", ["bills", "budget", "orders"]],
   ["Money", ["money", "trades", "ethics"]],
@@ -43,6 +44,7 @@ const shortNames = {
   people: "Find",
   compare: "Compare",
   my: "Saved",
+  alerts: "Email alerts",
   votes: "All votes",
   unity: "Common ground",
   voice: "Your voice",
@@ -528,6 +530,7 @@ function home() {
  <div class="wrap">
  ${saved.length ? `<section><div class="head"><h2>Your saved officials</h2>${pageLink("my", "Manage saved")}</div>${grid(saved)}</section>` : ""}
  ${voiceHome()}
+ ${alertsHome()}
  <section><div class="head"><h2>Latest final votes</h2>${pageLink("votes", "Search all votes")}</div><p class="lead">The newest decision on a bill or resolution in each chamber. Bars show how Georgia’s members split.</p><div class="votes">${latest.map((v) => voteRow(v)).join("")}</div></section>
  <section><div class="head"><h2>Do the parties agree?</h2>${pageLink("unity", "Explore the votes")}</div><p class="lead">How often most voting Georgia Democrats and most voting Georgia Republicans took the same side since 2017.</p><div id="agree"><p class="muted" role="status">Counting votes…</p></div></section>
  <section><div class="head"><h2>Statewide offices and U.S. Senate</h2>${pageLink("people", "All current officials")}</div>${grid(["ga-governor", "ga-lt-governor", ...all.filter((p) => p.b === "US Senate" && current(p)).map((p) => p.id), "ga-secretary-of-state", "ga-attorney-general"].map(holder))}</section>
@@ -707,7 +710,7 @@ function query() {
     if (zip) {
       hint = z
         ? note(
-            `<b>${esc(z.city)}, ${zip}.</b> A ZIP code can cross district lines. The most likely match is listed first. ${link("https://mvp.sos.ga.gov/", "Confirm your exact districts")}<div class="muted">ZIP and district matches from VoteGA, using 2023 district maps.</div>${zipSpending(zip)}`,
+            `<b>${esc(z.city)}, ${zip}.</b> A ZIP code can cross district lines. The most likely match is listed first. ${link("https://mvp.sos.ga.gov/", "Confirm your exact districts")}<div class="muted">ZIP and district matches from VoteGA, using 2023 district maps.</div>${zipSpending(zip)}${alertsZip(zip)}`,
           )
         : note("We don’t have that ZIP code. Check the number, or search by name, city or county.");
       const at = (p) =>
@@ -1069,6 +1072,7 @@ const special = {
   voice: voicePage,
   community: communityPage,
   compare,
+  alerts: alertsPage,
   more: () =>
     `<div class="sitemap">${sections.map(([label, list]) => `<div><h2>${label}</h2>${list.map((k) => pageLink(k, pages[k])).join("")}</div>`).join("")}</div>`,
   my: () => {

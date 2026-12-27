@@ -1,6 +1,6 @@
 FROM nginx:stable-alpine AS package
 WORKDIR /src
-COPY deploy/package.sh index.html app.js dashboard.js scorecard.js voice.js findings.js changes.js check.js unity.js communities.js records.js live.js moneyvotes.js style.css part*.js ./
+COPY deploy/package.sh index.html app.js dashboard.js scorecard.js voice.js alerts.js findings.js changes.js check.js unity.js communities.js records.js live.js moneyvotes.js style.css part*.js ./
 RUN sh package.sh /site
 
 FROM nginx:stable-alpine
@@ -8,6 +8,7 @@ FROM nginx:stable-alpine
 ENV RESEARCH_URL="" NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY deploy/site.conf /etc/nginx/templates/default.conf.template
 COPY --chmod=755 deploy/voice.sh /docker-entrypoint.d/50-voice.sh
+COPY --chmod=755 deploy/alerts.sh /docker-entrypoint.d/60-alerts.sh
 COPY deploy/gzip.conf /etc/nginx/conf.d/gzip.conf
 COPY --from=package /site/ /usr/share/nginx/html/
 # Daily record updates. Set UPDATES=off to run the site from its snapshot alone.

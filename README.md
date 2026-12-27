@@ -8,6 +8,10 @@ Choose the GitHub repository and main branch, Dockerfile build pack, root direct
 
 After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Internal navigation stays in the same tab. External sources, including PDFs, open in new tabs. Interactive filters, dialogs and save actions stay in place.
 
+## Email alerts
+
+People can follow offices and get a weekly email. Sign-up stays closed until the service in alerts/ is running and `ALERTS_URL` is set on the public site. See [alerts/README.md](alerts/README.md) for the setup.
+
 ## Automatic updates
 
 The public container runs `updates/update.py` beside nginx. It checks each source on its own schedule and writes JSON files under `/live/`, which the browser reads at startup. A source that fails or returns too few records keeps its last good copy. The Sources page shows when each one last worked. Without these files the site uses its built-in snapshot.
@@ -81,7 +85,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, scorecard.js, moneyvotes.js, voice.js, dashboard.js, findings.js, changes.js, check.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, scorecard.js, moneyvotes.js, voice.js, alerts.js, dashboard.js, findings.js, changes.js, check.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 
