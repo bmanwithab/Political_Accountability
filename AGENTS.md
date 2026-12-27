@@ -26,6 +26,8 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | live.js | Merges downloaded records into the snapshot and shows donors, filings, lobbying and spending by place |
 | records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
 | tools/explanations.json | Labeled AI summaries of Georgia measures |
+| ballot.js and ballot-data.js | Ballot guide. Rebuild the data file with tools/ballot.py after changing ballot/seed.json |
+| ballot/ | Ballot desk: candidates, private answer links and review. Runs inside the public container. Read ballot/README.md first |
 | unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
 | part*.js | Generated compressed snapshot. Load in numeric order. Never hand-edit individual records here |
 | communities.js | Separate generated Census estimates and margins of error |
@@ -127,3 +129,5 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Run `python tools/test_updates.py DIR` after changing updates/update.py. Copy DIR into the packaged site's live/ folder and run `tools/test_ui.py URL --part live`.
 - Never let a downloaded name replace the person on an existing statewide page. Office ids outlast officeholders.
 - Do not publish the names of individual donors. Show committees, and employers in total.
+- Ballot guide: list only candidates on an official list. Same rows, same questions and same due date for everyone in a race. Never edit, summarize or rank answers. Link a candidate to a dashboard only by source ID or a confirmed entry in `KNOWN` in tools/ballot.py. Never contact a candidate. The owner approves the questions and sends the links.
+- Run `python ballot/test_ballot.py` after changing ballot/ or ballot.js.

@@ -1282,6 +1282,42 @@ footer .muted a {
   margin: 0;
 }
 
+.filters > button {
+  align-self: end;
+}
+/* Ballot guide. Each question is one row with a cell per candidate. */
+.faces .cells {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 18px 32px;
+}
+.faces .names {
+  border-top: 3px solid var(--pine);
+  padding: 16px 0 8px;
+}
+.faces .names h2 {
+  font-size: 23px;
+  margin-bottom: 4px;
+}
+.faces .names p {
+  margin: 0 0 4px;
+}
+.faceoff {
+  border-top: 1px solid var(--line);
+  padding: 18px 0 22px;
+}
+.faceoff h3 {
+  max-width: 68ch;
+}
+.faceoff .nm {
+  display: block;
+  font-size: 15px;
+  color: var(--soft);
+}
+.faceoff blockquote {
+  margin: 0;
+  white-space: pre-line;
+}
 @media (max-width: 1000px) {
   .people,
   .doors,
@@ -1342,6 +1378,9 @@ footer .muted a {
   }
 }
 @media (max-width: 720px) {
+  .faces .cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
   html {
     scroll-padding-top: 118px;
   }

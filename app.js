@@ -16,6 +16,7 @@ const pages = {
   money: "Campaign money",
   trades: "Stock trades",
   ethics: "Disclosures and lobbying",
+  ballot: "Ballot guide",
   elections: "2026 election results",
   community: "Community and local spending",
   local: "Local meeting records",
@@ -32,7 +33,7 @@ const sections = [
   ["Votes", ["votes", "unity"]],
   ["Bills", ["bills", "budget", "orders"]],
   ["Money", ["money", "trades", "ethics"]],
-  ["Elections", ["elections"]],
+  ["Elections", ["ballot", "elections"]],
   ["Local", ["community", "local", "schools"]],
   ["About", ["sources", "claims", "fix"]],
 ];
@@ -48,6 +49,8 @@ const shortNames = {
   money: "Campaigns",
   trades: "Stock trades",
   ethics: "Disclosures",
+  ballot: "Ballot guide",
+  elections: "2026 results",
   community: "Community",
   local: "Meetings",
   schools: "Schools",
@@ -523,7 +526,7 @@ function home() {
  <section><div class="head"><h2>Do the parties agree?</h2>${pageLink("unity", "Explore the votes")}</div><p class="lead">How often most voting Georgia Democrats and most voting Georgia Republicans took the same side since 2017.</p><div id="agree"><p class="muted" role="status">Counting votes…</p></div></section>
  <section><div class="head"><h2>Statewide offices and U.S. Senate</h2>${pageLink("people", "All current officials")}</div>${grid(["ga-governor", "ga-lt-governor", ...all.filter((p) => p.b === "US Senate" && current(p)).map((p) => p.id), "ga-secretary-of-state", "ga-attorney-general"].map(holder))}</section>
  <section><h2>Look something up</h2><div class="doors">${[
-   ["elections", "2026 election results", "Who won each state and federal seat in November and December."],
+   ["ballot", "Ballot guide", "Who is running next, side by side, and who was on your 2026 ballot."],
    ["money", "Campaign money", "What federal candidates raised and spent, from FEC reports."],
    ["bills", "Georgia bills", "Every bill and resolution from the 2025–26 session, with its status."],
    ["compare", "Compare two officials", "See how often two members of a chamber voted the same way."],
@@ -848,7 +851,7 @@ function contest(x) {
       ([n, p, v, w]) =>
         `<div class="cand ${w ? "won" : ""}"><span>${esc(n)}${p ? ` <small>${esc(p === "Democrat" ? "Democratic" : p)}</small>` : ""}${w ? tag(/Amendment/.test(office) ? "Majority" : "Winner") : ""}</span>${v == null ? "<b>Votes not reported</b>" : `<b>${num(v)}${total ? ` <small>${ratio(v, total)}</small>` : ""}</b><i><u style="width:${total ? (100 * v) / total : 0}%"></u></i>`}</div>`,
     )
-    .join("")}${decided ? "" : `<p class="muted">${people.length > 1 ? "No candidate won outright. This race went to a runoff." : "The source does not list a result."}</p>`}<div class="links">${link(url, "Results")}</div></article>`;
+    .join("")}${decided ? "" : `<p class="muted">${people.length > 1 ? "No candidate won outright. This race went to a runoff." : "The source does not list a result."}</p>`}<div class="links">${link(url, "Results")}${people.length > 1 && !isMeasure(x) ? pageLink("ballot", "Candidates side by side", { c: pastKey(x) }) : ""}</div></article>`;
 }
 function record(x) {
   switch (route) {
@@ -1055,6 +1058,7 @@ const portals = {
 };
 const special = {
   unity: unityPage,
+  ballot: ballotPage,
   community: communityPage,
   compare,
   more: () =>
@@ -1092,6 +1096,7 @@ const special = {
  <h3>Bills introduced</h3><p>Only the lead sponsor is credited. A bill counts as law when the governor signed it, or when Congress.gov says it became public law.</p>
  <h3>Plain-English summaries</h3><p>AI wrote the summaries of ${num(Object.values(R.bills).filter((b) => b[4]).length)} Georgia measures that had close final votes, using only the official title and abstract. They are labeled. Other bills show the official summary, which our source cuts at 500 characters.</p>
  <h3>Common ground</h3><p>Most voting Democrats and most voting Republicans from Georgia chose the same side. Opposite sides means their majorities differed. ${pageLink("unity", "Full method")}</p>
+ ${ballotMethod()}
  <h2>What is included</h2>
  <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills, sponsors and vetoes cover the 2025–26 regular session only.</p>
  <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>

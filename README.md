@@ -32,6 +32,10 @@ The server must be able to reach raw.githubusercontent.com, www.votega.org, unit
 
 Not updated automatically: Georgia bills for the session that starts in January 2027, bills introduced in the new Congress, election results, portraits and AI summaries. Those need a new snapshot. A new statewide officeholder gets a new page, and the previous page keeps its record.
 
+## Ballot guide
+
+Elections opens on the ballot guide: coming races, election dates, and every 2026 race with its candidates side by side. Set `BALLOT_PASSWORD` (12 characters or more) and a storage volume at `/data` on the site in Coolify to turn on the ballot desk at `/ballot/desk`, where you list candidates, send them the same questions and publish their answers. Details are in ballot/README.md.
+
 ## Release 0.3.0
 
 A rebuilt interface for public use. The data snapshot and the participation formula are unchanged.
@@ -72,7 +76,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, scorecard.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, ballot.js, ballot-data.js, scorecard.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 

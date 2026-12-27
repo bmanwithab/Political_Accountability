@@ -263,6 +263,26 @@ with sync_playwright() as w:
         go("#elections?q=151")
         assert "went to a runoff" in text("#results")
 
+        # Ballot guide: ZIP search, side by side, one set of rows for everyone, no guessed identities.
+        p.get_by_role("link", name="Candidates side by side").first.click()
+        p.wait_for_selector(".faceoff")
+        assert "District 151" in text("main h2") and "went to a runoff" in text("main")
+        go("#ballot")
+        p.fill("#bzip", "30281")
+        p.get_by_role("button", name="Show my races").click()
+        p.wait_for_timeout(150)
+        assert "q=30281" in p.url and "U.S. House, District 13" in text("main") and "District 116" in text("main")
+        go("#ballot?c=2026-11-03|Lieutenant Governor|")
+        assert p.locator(".names h2").all_inner_texts() == ["Greg Dolezal", "Josh McLaurin"]
+        assert p.locator(".faceoff a", has_text="Full dashboard").count() == 2
+        go("#ballot?c=nothing")
+        assert "couldn’t find that race" in text("main")
+        bad = ev("""() => D.elections.filter(x => !isMeasure(x)).filter(x => {
+          const c = pastContest(x), html = contestPage(c).replace(/data:image[^"]+/g, '');
+          return /undefined|NaN|\\[object|>null/.test(html) || c.candidates.length !== x[4].length
+            || c.candidates.some(k => k.id && !P[k.id]) }).map(pastKey)""")
+        assert not bad, bad[:10]
+
         # Mobile menu.
         p.set_viewport_size({"width": 390, "height": 844})
         p.locator("#menu").click()

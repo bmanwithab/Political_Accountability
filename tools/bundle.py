@@ -10,7 +10,7 @@ s = s.replace(
     "<style>" + (root / "style.css").read_text() + "</style>",
 )
 s = re.sub(
-    r'<script src="([a-z0-9.]+)"></script>',
+    r'<script src="([a-z0-9.-]+)"></script>',
     lambda m: "<script>"
     + (root / m[1]).read_text().replace("</script>", r"<\/script>")
     + "</script>",
