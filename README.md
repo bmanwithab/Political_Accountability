@@ -8,6 +8,30 @@ Choose the GitHub repository and main branch, Dockerfile build pack, root direct
 
 After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Internal navigation stays in the same tab. External sources, including PDFs, open in new tabs. Interactive filters, dialogs and save actions stay in place.
 
+## Automatic updates
+
+The public container runs `updates/update.py` beside nginx. It checks each source on its own schedule and writes JSON files under `/live/`, which the browser reads at startup. A source that fails or returns too few records keeps its last good copy. The Sources page shows when each one last worked. Without these files the site uses its built-in snapshot.
+
+| Records | Source | Checked |
+|---|---|---|
+| Votes, legislators, Congress, statewide offices, local officials, meetings, orders, stock trades | VoteGA | Daily |
+| Campaign totals, committee gifts, outside spending | FEC bulk files | Every 3 days |
+| House financial disclosure filings | Clerk of the House | Every 3 days |
+| Lobbyist giving that names a member (LD-203) | lda.gov | Weekly |
+| School spending per student, all districts | NCES | Monthly |
+| Federal contracts and grants by county and ZIP | USAspending.gov | Monthly |
+
+Optional Coolify settings:
+
+- A storage volume at `/data` keeps the last good copies across deployments. Without it the lists refill after each deployment, which can take over an hour.
+- `FEC_API_KEY`, free from [api.data.gov](https://api.data.gov/signup/), adds the employers of a campaign’s donors.
+- `LDA_API_KEY`, free from [lda.gov](https://lda.gov/api/register/), makes lobbying updates faster.
+- `UPDATES=off` turns updates off.
+
+The server must be able to reach raw.githubusercontent.com, www.votega.org, unitedstates.github.io, www.fec.gov and its storage, disclosures-clerk.house.gov, lda.gov, nces.ed.gov and api.usaspending.gov.
+
+Not updated automatically: Georgia bills for the session that starts in January 2027, bills introduced in the new Congress, election results, portraits and AI summaries. Those need a new snapshot. A new statewide officeholder gets a new page, and the previous page keeps its record.
+
 ## Release 0.3.0
 
 A rebuilt interface for public use. The data snapshot and the participation formula are unchanged.
@@ -48,7 +72,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, records.js, scorecard.js, dashboard.js, findings.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, scorecard.js, dashboard.js, findings.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 

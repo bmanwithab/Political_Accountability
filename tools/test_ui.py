@@ -1,7 +1,8 @@
 """Browser regression checks.
 
-Usage: python tools/test_ui.py [exported.html or http URL] [--part layout|data|flows]
-TEST_URL also sets the address. Leave out --part to run all three. The parts are independent and can run at the same time.
+Usage: python tools/test_ui.py [exported.html or http URL] [--part layout|data|flows|live]
+TEST_URL also sets the address. Leave out --part to run the first three. The live part
+needs a web address whose live/ folder was filled by tools/test_updates.py. The parts are independent and can run at the same time.
 """
 
 from playwright.sync_api import sync_playwright
@@ -290,6 +291,41 @@ with sync_playwright() as w:
         p.locator("#nav a", has_text="Money").click()
         p.wait_for_timeout(150)
         assert ev("route === 'money'") and not p.locator("#nav").is_visible()
+    if part == "live":
+        # Fixture records: a new Congress, a new session and a new governor.
+        go("#official?id=C001103")
+        money = text("#s-money")
+        for said in ("FIRST PAC", "$7,500", "EMORY UNIVERSITY", "Outside spending against", "Stock trade report", "FIRST LOBBY LLC"):
+            assert said in money, said
+        assert "Top committee: FIRST PAC" in text("#s-score") and "20 filings" in text("#s-score")
+        assert ev("P.O000174.votes.some(v => v.k === '120') && P.O000174.h.some(h => parseInt(h[0]) === 2027)")
+        assert ev("years[0] === '2028' && sessionStart(D.votes.find(v => v.k === '2028 special')) === 2027")
+        assert ev("P['90060'].votes.length === 1 && !!P['90060'].n && current(P['90060']) && !current(P['5089'])")
+        # A new governor starts with a clean page. The old one keeps the record.
+        go("#official?id=ga-governor")
+        assert "Keisha Lance Bottoms now holds this office" in text("main") and "19 vetoed" in text("#s-score")
+        go("#home")
+        assert ev("holder('ga-governor').n") == "Keisha Lance Bottoms" and "Brian Kemp" not in text("main")
+        go("#official?id=" + ev("P['ga-governor'].next"))
+        assert "vetoed" not in text(".glance") and "Keisha Lance Bottoms" in text("h1")
+        # Local officials keep their page when unchanged. The rest become former.
+        assert ev("P.l0.n === 'Leslie Burch' && current(P.l0) && !current(P.l1) && all.filter(p => p.b === 'Local' && current(p)).length > 420")
+        go("#community?q=Appling+County")
+        assert "per resident" in text("#population") and "BIG CONTRACTOR" in text("#population")
+        p.fill("#district", "baker")
+        assert p.locator("#districts > div:visible").count() == 1 and "$15,000" in text("#districts > div:visible")
+        go("#people?q=30230")
+        assert "Federal contracts and grants in 30230" in text("#hint")
+        go("#sources")
+        assert "Automatic updates" in text("main") and "Clerk of the U.S. House" in text("main") and "secret" not in text("main")
+        assert "last updated" in text("footer")
+        for width in (360, 1280):
+            p.set_viewport_size({"width": width, "height": 900})
+            for h in ("official?id=C001103", "community?q=Appling+County", "sources", "people?q=30230"):
+                go("#" + h)
+                assert ev("document.documentElement.scrollWidth <= innerWidth"), (h, width)
+        bad = ev("""() => all.filter(p => { state = {}; return /undefined|NaN|\\[object|>null/.test(dashboard(p).replace(/data:image[^"]+/g, '')) }).map(p => p.id)""")
+        assert not bad, bad[:10]
     b.close()
     assert not errs, errs[:5]
     print("UI checks passed for", base)

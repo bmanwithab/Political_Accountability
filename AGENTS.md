@@ -22,6 +22,8 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | app.js | Snapshot loading, hash routes, search, votes, comparisons, sources and browser preferences |
 | dashboard.js | Per-official dashboard sections, score formulas and chamber medians |
 | scorecard.js | Scorecard rows, issue matching, spending votes, election reminder and corrections log |
+| updates/update.py | Scheduled downloads that run in the public container. One function per source, each with a sanity check |
+| live.js | Merges downloaded records into the snapshot and shows donors, filings, lobbying and spending by place |
 | records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
 | tools/explanations.json | Labeled AI summaries of Georgia measures |
 | unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
@@ -126,3 +128,6 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Scorecard rows are identical for every official. Never blend rows into one grade, and never mark a promise kept or broken without a dated quote, public evidence and a reviewed method.
 - Write explanations in tools/explanations.json only from the official title and abstract. Describe what the measure does. Do not argue for or against it.
 - Add every data fix to `corrections` in scorecard.js.
+- Run `python tools/test_updates.py DIR` after changing updates/update.py. Copy DIR into the packaged site's live/ folder and run `tools/test_ui.py URL --part live`.
+- Never let a downloaded name replace the person on an existing statewide page. Office ids outlast officeholders.
+- Do not publish the names of individual donors. Show committees, and employers in total.

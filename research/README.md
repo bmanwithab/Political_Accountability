@@ -73,7 +73,7 @@ Every address except `/health` and `/public/findings.json` needs the password th
 - `GET /api/approved` lists approved findings.
 - `POST /api/findings/{id}` saves a decision. See `decide` in `server.py`.
 
-`officials.json` lists the officials. Run `python tools/officials.py` from the repository root after the public snapshot changes.
+`officials.json` lists the officials. Run `python tools/officials.py` from the repository root after the public snapshot changes. The public site can add new officials between snapshots. They can't be picked here until this file is rebuilt.
 
 ## Tests
 

@@ -145,7 +145,7 @@ function dashboard(p) {
     money = D.money.filter((x) => x[8] === id).sort((a, b) => b[0] - a[0] || b[4] - a[4]),
     trades = D.trades.filter((x) => x[1] === id),
     races = contestsFor(p),
-    orders = id === "ga-governor" ? D.orders : [],
+    orders = p.b === "Statewide" && p.d === "Governor" ? D.orders.filter((o) => words(o[1]).includes(words(lastName(p)))) : [],
     meetings = local ? D.meet.filter((x) => x[1] === placeOf(p) || "City of " + placeOf(p) === x[1]).sort((a, b) => b[0].localeCompare(a[0])) : [],
     norms = vs.length && officeOrder.indexOf(p.b) < 4 ? typical(p.b) : {},
     saved = stars.includes(id);
@@ -196,12 +196,8 @@ function dashboard(p) {
     );
   if (orders.length)
     facts.push(
-      fact("Executive orders", num(orders.length), "2020 to 2026"),
-      fact(
-        "Orders this year",
-        num(orders.filter((o) => o[0].startsWith("2026")).length),
-        "2026, through December 24",
-      ),
+      fact("Executive orders", num(orders.length), `${orders.at(-1)[0].slice(0, 4)} to ${orders[0][0].slice(0, 4)}`),
+      fact("Orders in " + orders[0][0].slice(0, 4), num(orders.filter((o) => o[0].startsWith(orders[0][0].slice(0, 4))).length), `Through ${day(orders[0][0])}`),
     );
   if (money.length)
     facts.push(
@@ -298,7 +294,7 @@ function dashboard(p) {
     add(
       "orders",
       "Executive orders",
-      `<p class="lead">Orders in our 2020 to 2026 archive, by type.</p>${bars(
+      `<p class="lead">Orders in our archive, by type.</p>${bars(
         Object.entries(orders.reduce((o, x) => ((o[x[4]] = (o[x[4]] || 0) + 1), o), {}))
           .sort((a, b) => b[1] - a[1])
           .map(([k, n]) => [k, n, num(n)]),
@@ -317,7 +313,7 @@ function dashboard(p) {
     "Money",
     `<h3>Campaign money</h3>${
       money.length
-        ? `<p>FEC summaries give totals, not donor names. Open the FEC report for named contributors and committees.</p><div class="rows">${money.slice(0, 3).map(moneyRow).join("")}</div>${money.length > 3 ? `<details><summary>Earlier cycles (${money.length - 3})</summary><div class="rows">${money.slice(3).map(moneyRow).join("")}</div></details>` : ""}${new Set(money.map((x) => x[0])).size < money.length ? `<p class="muted">Campaign records in the same cycle are shown separately because money moved between them would be counted twice.</p>` : ""}${cite("Federal Election Commission")}`
+        ? `<p>Totals reported to the FEC, then the committees behind them. Names of individual donors are in the FEC report.</p><div class="rows">${money.slice(0, 3).map(moneyRow).join("")}</div>${money.length > 3 ? `<details><summary>Earlier cycles (${money.length - 3})</summary><div class="rows">${money.slice(3).map(moneyRow).join("")}</div></details>` : ""}${new Set(money.map((x) => x[0])).size < money.length ? `<p class="muted">Campaign records in the same cycle are shown separately because money moved between them would be counted twice.</p>` : ""}${givers(p)}${cite("Federal Election Commission")}`
         : fed
           ? `<p>We couldn’t match this person to a federal campaign record by ID, so we don’t show totals.</p><div class="links">${pageLink("money", "Search candidates named " + lastName(p), { q: lastName(p) })}</div>`
           : `<p>Georgia keeps state and local campaign reports in its own database. They are not in this snapshot.</p><div class="links">${link("https://media.ethics.ga.gov/Search/Campaign/Campaign_ByName.aspx", "Search Georgia campaign reports")}</div>`
@@ -332,13 +328,13 @@ function dashboard(p) {
      : ""
  }
  ${conflicts(p, trades)}
- <h3>Disclosures and lobbying</h3><p>Personal finances and lobbying are in official databases. Search by name.</p><div class="links">${fed ? portals.federal() : portals.state()}</div>`,
+ <h3>Disclosures and lobbying</h3><p>Full records are in the official databases. Search by name.</p><div class="links">${fed ? portals.federal() : portals.state()}</div>${filings(p)}${lobbyists(p)}`,
   );
   if (races.length)
     add(
       "election",
       "2026 election for this seat",
-      `<p class="lead">Who won the seat for the next term. The person shown on this page holds it as of December 2026.</p><div class="contests">${races.slice().reverse().map(contest).join("")}</div>${cite("Georgia Secretary of State via VoteGA")}`,
+      `<p class="lead">Who won this seat in November and December 2026, for terms that begin in January 2027.</p><div class="contests">${races.slice().reverse().map(contest).join("")}</div>${cite("Georgia Secretary of State via VoteGA")}`,
     );
   const found = findingsSection(p);
   if (found) add("findings", "Promises and findings", found);
@@ -347,6 +343,7 @@ function dashboard(p) {
   return `<section class="banner"><div class="wrap"><div class="crumb">${pageLink("people", "All officials", {}, "")}</div><div class="identity">${photo(p, true)}<div><h1>${esc(p.n)}</h1><p class="office">${esc(seat(p))}</p><p>${esc(p.p || "Party not listed")}${status(p) ? ` · ${esc(status(p))}` : ""}</p></div></div>
  <div class="tools">${btn(saved ? "Saved" : "Save", `toggle('${id}','star')`, saved ? "active" : "", `aria-pressed="${saved}"`)}${vs.length && officeOrder.indexOf(p.b) < 4 ? pageLink("compare", "Compare", { id }, "button") : ""}${btn("Share", "share(this)")}${p.u ? link(p.u, "Official website") : ""}</div></div></section>
  ${later ? `<div class="wrap">${note(`Now ${esc(seat(later))}. ${pageLink("official", "Open the current dashboard", { id: later.id })}`)}</div>` : ""}
+ ${p.next ? `<div class="wrap">${note(`${esc(P[p.next].n)} now holds this office. ${pageLink("official", "Open the current dashboard", { id: p.next })}`)}</div>` : ""}
  ${p.s === "Suspended" ? `<div class="wrap">${note("Our source lists this official as suspended from office. Check the official website for their current status.")}</div>` : ""}
  <div class="wrap"><section class="glance" aria-label="At a glance">${facts.length ? `<div class="factsheet">${facts.slice(0, 4).join("")}</div>` : note("This snapshot has no votes, bills or campaign totals for this office. The links below lead to the official records.")}
  ${vs.length ? `<details><summary>How these numbers work</summary><p><b>Overall participation score</b> is yea and nay votes divided by all eligible votes (yea, nay, present and not voting), out of 100. Excused, missing, paired and announced votes and speaker elections are left out${m.excused ? `, including ${plural(m.excused, "excused vote")} here` : ""}. It measures voting activity only. We don’t blend in promises, money or issues, because any weighting would favor someone’s politics.</p><p><b>Voted with most of the other party</b> counts votes that matched the majority of the other party’s voting Georgia members in the same chamber. Many votes are routine and draw broad support from everyone.</p><p><b>Typical member</b> is the median among current members of the chamber with at least 100 eligible votes. Members served for different periods.</p>${pageLink("sources", "Sources and limits")}</details>` : ""}</section></div>
