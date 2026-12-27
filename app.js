@@ -7,6 +7,7 @@ const tabs = {
   home: "Overview",
   people: "Officials",
   votes: "Votes",
+  unity: "Unity & Division",
   bills: "Bills",
   money: "Campaigns",
   trades: "Stock trades",
@@ -17,6 +18,8 @@ const tabs = {
 };
 const pages = {
   ...tabs,
+  official: "Official dashboard",
+  community: "Community & spending",
   orders: "Executive orders",
   elections: "Elections",
   schools: "School boards",
@@ -138,20 +141,27 @@ function render() {
     .filter((k) => k !== "my")
     .map(
       (k) =>
-        `<a href="#${k}" class="${(tabs[route] ? route : "more") === k ? "on" : ""}">${tabs[k]}</a>`,
+        `<a target="_blank" rel="noopener noreferrer" href="#${k}" class="${(route === "official" ? "people" : tabs[route] ? route : "more") === k ? "on" : ""}">${tabs[k]}</a>`,
     )
     .join("");
   $("nav")
     .querySelector(".on")
     ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   main.innerHTML =
-    route === "home"
-      ? home()
-      : `<div class="eyebrow">Georgia Record / 2017–2026</div><h1>${pages[route]}</h1><div id="page"></div>`;
+    route === "official"
+      ? '<div id="page"></div>'
+      : route === "home"
+        ? home()
+        : `<div class="eyebrow">Georgia Record / 2017–2026</div><h1>${pages[route]}</h1><div id="page"></div>`;
   if (route !== "home") {
     if (lists[route]) listPage();
     else $("page").innerHTML = special[route]();
+    if (route === "unity") refreshUnity();
+    if (route === "community") showCommunity();
   }
+  document.title =
+    (route === "official" && scope ? P[scope].n : pages[route]) +
+    " · Georgia Record";
   window.scrollTo(0, 0);
 }
 function photo(p, big = false) {
@@ -171,7 +181,7 @@ function seat(p) {
   );
 }
 const card = (p) =>
-  `<button class="card" onclick="show('person','${p.id}')">${photo(p)}<div><b>${esc(p.n)}</b><div class="muted">${esc(seat(p))}</div><small>${esc([p.p, p.s].filter(Boolean).join(" · "))}</small></div><span aria-hidden="true">${stars.includes(p.id) ? "★" : "›"}</span></button>`;
+  `<a class="card" href="#official?id=${p.id}" target="_blank" rel="noopener noreferrer">${photo(p)}<div><b>${esc(p.n)}</b><div class="muted">${esc(seat(p))}</div><small>${esc([p.p, p.s].filter(Boolean).join(" · "))}</small></div><span aria-hidden="true">${stars.includes(p.id) ? "★" : "›"}</span></a>`;
 const grid = (a) => `<div class="grid">${a.map(card).join("")}</div>`;
 const art = `<svg viewBox="0 0 480 290" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 <circle cx="280" cy="195" r="159" fill="#e8ba76"/><path fill="#f5ce92" d="M128 146h87l-25 5h-64M314 99h142l-92 6h-57M111 191h333v5H111"/>
@@ -189,6 +199,7 @@ function home() {
   return `<div class="hero">${art}<div><div class="eyebrow">Georgia • 2017 – 2026</div><h1>Who represents you?</h1><p>Check their votes, follow the money and read the original records.</p>
  <form onsubmit="event.preventDefault();go('people',$('search').value.trim())"><input id="search" aria-label="ZIP or official name" placeholder="Georgia ZIP or name" required><button>Find officials →</button></form></div></div>
  <div class="stats">${stat(all.filter((p) => !p.s).length, "State & federal roster", "people")}${stat(D.votes.length, "Roll calls", "votes")}${stat(D.money.length, "FEC summaries", "money")}${stat(D.meet.length, "Local topics", "local")}</div>
+ <div class="panel"><div class="row"><h2>Unity &amp; Division</h2>${jump("unity", "Explore votes →", "primary")}</div>Find common ground, see where votes split and compare voting partners.<br>${jump("community", "Hogansville decisions, local budgets & Census data →", "link")}</div>
  <div class="row"><h2>Statewide offices</h2>${jump("people", "All officials →", "link")}</div><div class="muted">Selected by office · December 2026 roster</div>
  ${grid(["ga-governor", "O000174", "W000790"].map((id) => P[id]))}
  <div class="panel"><div class="row"><h2>Roll calls by year</h2>${jump("votes", "Browse votes →", "link")}</div><div class="muted">Georgia General Assembly and Congress · Select a year to view records</div><div class="chart">${years
@@ -309,7 +320,7 @@ function listPage() {
       year,
     );
   $("page").innerHTML =
-    `${p === "elections" ? '<div class="panel"><b>Personal reminder</b> · Pick a date to check your registration. ' + link("https://mvp.sos.ga.gov/", "Georgia My Voter Page") + '<div class="tools"><input type="date" id="remdate" aria-label="Reminder date">' + btn("Download calendar event", "reminder()") + "</div></div>" : ""}<p>${intro}</p>${official ? note("Filtered to " + esc(official.n) + " " + jump(p, "Clear official", "link")) : ""}
+    `${p === "elections" ? '<div class="panel"><b>Personal reminder</b> · Pick a date to check your registration. ' + link("https://mvp.sos.ga.gov/", "Georgia My Voter Page") + '<div class="tools"><input type="date" id="remdate" aria-label="Reminder date">' + btn("Download calendar event", "reminder()") + "</div></div>" : ""}<p>${intro}</p>${["local", "schools", "budget"].includes(p) ? jump("community", "Community & spending →", "primary") : ""}${official ? note("Filtered to " + esc(official.n) + " " + jump(p, "Clear official", "link")) : ""}
  ${p === "people" ? btn("Compare (" + pair.length + "/2)", "go('compare')", "primary") : p === "budget" ? link("https://open.ga.gov/", "Open Georgia spending") : p === "local" ? btn("Local officials", "go('people','','Local')") + jump("schools") : p === "money" ? jump("ethics", "Georgia campaign reports") : p === "schools" ? btn("Troup board", "go('people','Troup County Schools','Local')") : ""}
  <div class="tools"><input id="q" aria-label="${placeholder}" value="${esc(term)}" placeholder="${placeholder}" oninput="query()">${filters}${jump(p, "Reset", "link")}</div>
  <div id="hint"></div><div class="row"><b id="count"></b>${jump("sources", "Sources & coverage", "link")}</div><div id="results"></div><div id="next"></div>`;
@@ -508,9 +519,7 @@ function record(x) {
         "Sponsors listed · " +
           f
             .map((k) =>
-              P[k]
-                ? btn(P[k].n, `show('person','${k}')`, "link")
-                : "ID " + esc(k),
+              P[k] ? pageLink("official", P[k].n, { id: k }) : "ID " + esc(k),
             )
             .join(", "),
         link(e, "Bill history") +
@@ -588,10 +597,14 @@ const canVote = (v) =>
     Object.values(v.v).some((x) => x === "L" || x === "J")
   );
 function show(type, id, replace = false) {
+  if (type === "person") {
+    go("official", "", "", "", id);
+    return;
+  }
   if (!detail.open) trail = [];
   if (!replace) trail.push([type, id]);
   $("back").style.visibility = trail.length > 1 ? "visible" : "hidden";
-  inside.innerHTML = type === "person" ? profile(P[id]) : motion(V[id]);
+  inside.innerHTML = motion(V[id]);
   if (!detail.open) detail.showModal();
   if (!replace) detail.scrollTop = 0;
 }
@@ -603,7 +616,11 @@ function prev() {
 detail.addEventListener("close", () => {
   if (!detail.open) {
     trail = [];
-    if (["my", "compare", "home"].includes(route)) render();
+    if (route === "official") {
+      const y = scrollY;
+      render();
+      scrollTo(0, y);
+    } else if (["my", "compare", "home"].includes(route)) render();
     else if (route === "people" || route === "votes") {
       if (route === "people")
         $("page").querySelector("button.primary").textContent =
@@ -690,11 +707,11 @@ function officeHistory(p, votes) {
       const years = [start, start + 1]
         .filter((y) => rows.some((v) => v.t.startsWith(String(y))))
         .map((y) =>
-          btn(
-            "View " + y + " votes",
-            `go('votes','','${chamber}','${y}','${p.id}')`,
-            "compact",
-          ),
+          pageLink("votes", "View " + y + " votes", {
+            b: chamber,
+            y,
+            id: p.id,
+          }),
         )
         .join(" ");
       return `<section class="divider term">
@@ -720,32 +737,6 @@ function officeHistory(p, votes) {
 const cite = (text) =>
   '<span class="muted citation">Source · ' + esc(text) + "</span>";
 
-function profile(p) {
-  let id = p.id,
-    vs = D.votes.filter((v) => v.v[id]),
-    fed = p.b.startsWith("US"),
-    ga = p.b.startsWith("GA"),
-    m = D.money.filter((x) => x[8] === id),
-    t = D.trades.filter((x) => x[1] === id);
-  const open = (r, label) =>
-    btn(label, `go('${r}','','','','${id}')`, "primary");
-  return `<div class="card profile-header">${photo(p, true)}<div><h2>${esc(p.n)}</h2>${esc(seat(p))}<br>${esc([p.p, p.s].filter(Boolean).join(" · "))}<br>${link(p.u, "Official profile")}${portraitCredit(p)}</div></div>
- <div class="tools">${btn(stars.includes(id) ? "★ Saved" : "☆ Save", `toggle('${id}','star')`)}${vs.length ? btn(pair.includes(id) ? "Remove from comparison" : "Add to comparison", `toggle('${id}','pair')`) : ""}${pair.length ? jump("compare", "Compare (" + pair.length + "/2)") : ""}</div>
- ${officeHistory(p, vs)}
- ${p.c.length ? "<details><summary>Committees</summary>" + p.c.map((x) => esc(x)).join(" · ") + "</details>" : ""}
- ${vs.length ? stats(id, vs) + historyRows(id, vs) + open("votes", "All votes →") : note("No individual roll calls indexed for this listing.")}
- <div class="tools">${ga ? open("bills", "2025–26 sponsorships") : ""}${id === "ga-governor" ? jump("orders") : ""}${p.b === "Local" ? btn("Search meetings", `go('local',${JSON.stringify(p.d.split(" · ")[0].replace(/^City of /, ""))})`) : ""}${["ga-governor", "O000174"].includes(id) ? jump("claims") : ""}${jump("ethics")}${jump("fix")}</div>
- ${fed ? note((m.length ? open("money", m.length + " linked FEC summaries") : jump("money", "Search FEC records")) + " " + (t.length ? open("trades", num(t.length) + " disclosures") : id === "M001218" ? "Trade retrieval failed." : "No linked trades in this partial dataset.") + "<br>Only confirmed ID matches appear here.") : ""}
- ${
-   vs.length
-     ? '<h3 class="push">Latest recorded motions</h3>' +
-       vs
-         .slice(0, 5)
-         .map((v) => voteCard(v, id))
-         .join("")
-     : ""
- }`;
-}
 function choose(id, c) {
   if (c) choice[id] = c;
   else delete choice[id];
@@ -803,7 +794,7 @@ function historyRows(id, vs) {
           n = (c) => a.filter((v) => v.v[id] === c).length;
         return a.length
           ? '<div class="divider row">' +
-              btn(y, `go('votes','','','${y}','${id}')`, "compact") +
+              pageLink("votes", y, { y, id }) +
               "<span>" +
               n("Y") +
               " yea · " +
@@ -826,9 +817,12 @@ function motion(v) {
   let rows = Object.keys(v.v)
       .map((k) => P[k])
       .sort(alpha),
-    latest = v.b.startsWith("GA")
-      ? v.k.slice(0, 4)
-      : String(2017 + (Number(v.k) - 115) * 2);
+    latest =
+      v.k === "2026 special"
+        ? "2025"
+        : v.b.startsWith("GA")
+          ? v.k.slice(0, 4)
+          : String(2017 + (Number(v.k) - 115) * 2);
   return `<div class="eyebrow">${esc(v.t)} · ${esc(v.b)} · Roll ${esc(v.r)}</div><h2>${esc(v.q || "Recorded motion")}</h2>
  <p>${tag(v.res)} &nbsp; ${esc(v.a)} yea · ${esc(v.z)} nay <small>Chamber totals as supplied</small></p>
  ${explain(v)}${link(v.u, "Official roll call")}${cite(voteSource(v.k))}
@@ -838,7 +832,7 @@ function motion(v) {
  <div id="members">${rows
    .map((p) => {
      let h = p.h.find((x) => x[0].startsWith(latest) && x[1] === v.b);
-     return `<div class="divider row"><div>${btn(p.n, `show('person','${p.id}')`, "link")} <small>${esc(h ? [h[3], h[2] ? "District " + h[2] : ""].filter(Boolean).join(" · ") : "")}</small></div>${tag(names[v.v[p.id]])}</div>`;
+     return `<div class="divider row"><div>${pageLink("official", p.n, { id: p.id })} <small>${esc(h ? [h[3], h[2] ? "District " + h[2] : ""].filter(Boolean).join(" · ") : "")}</small></div>${tag(names[v.v[p.id]])}</div>`;
    })
    .join("")}</div>`;
 }
@@ -905,9 +899,12 @@ function download(name, s, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const special = {
+  official: () => dashboard(P[scope]),
+  unity: unityPage,
+  community: communityPage,
   compare,
   more: () =>
-    `<div class="grid">${["orders", "budget", "claims", "ethics", "schools", "elections", "compare", "fix", "sources"].map((k) => jump(k, pages[k] + " →", "panel")).join("")}</div>`,
+    `<div class="grid">${["unity", "community", "orders", "budget", "claims", "ethics", "schools", "elections", "compare", "fix", "sources"].map((k) => jump(k, pages[k] + " →", "panel")).join("")}</div>`,
   my: () => `${note("Saved on this browser only. Your choices are not verified constituent votes. " + (storageOK ? "" : "Storage is unavailable."))}
  <div class="tools">${jump("people", "Save officials")}${jump("votes", "Choose positions")}${jump("compare")}${btn("Clear local data", "if(confirm('Remove all saved officials, comparisons and choices?')){stars=[];pair=[];choice={};save();render()}")}</div>
  ${grid(stars.map((k) => P[k]).filter(Boolean))}
@@ -981,14 +978,15 @@ const special = {
     ),
   fix: () =>
     `<div class="panel"><h3>Prepare a public correction</h3><p>Include the record ID or office, what needs changing, and a public evidence link. Leave out personal information. Review your draft on GitHub before submitting.</p><textarea id="issue" aria-label="Correction details"></textarea><div class="tools">${btn("Review on GitHub →", `window.open('https://github.com/bmanwithab/Political_Accountability/issues/new?title=Record+correction&body='+encodeURIComponent(val('issue')),'_blank','noopener')`, "primary")}${btn("Save draft", `download('correction.txt',val('issue'),'text/plain')`)}</div></div>`,
-  sources: () => `<div class="panel"><h2>What’s included</h2>
+  sources:
+    () => `<div class="panel"><h2>What’s included</h2>${jump("unity", "Voting methodology", "link")} · ${jump("community", "Census, school spending and local minutes", "link")}
  <p>Snapshot dated December 27, 2026. Each file has its own cutoff. The window covers calendar years 2017–2026 through the available records.</p>
  <p><b>Georgia</b> · 6,913 distinct state roll calls from five regular sessions plus the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills with a shared roll ID count once. Bills and sponsorships cover the 2025–26 regular session only.</p>
  <p><b>Congress</b> · 9,093 roll calls. Voteview supplies 2017–24 and VoteGA supplies 2025–26 through December 21. Georgia member details only. The reported chamber totals can include members from other states. Historical nonbinary votes may be coded as yea or nay by the source. Check the original motion.</p>
  <p><b>Rosters</b> · Alphabetical by display name within searches. Party and district reflect the latest listing on profiles. Vote detail uses the matching session. Previous officeholders, partial terms and members listed for local offices may appear. ZIPs show possible legislative districts using 2023 plans. Use the state voter page for your address.</p>
  <p><b>Financial records</b> · FEC summaries span five cycles. Profile links use explicit FEC IDs only. The motion guide uses simple wording rules and does not analyze the full bill. Stock trades are a partial VoteGA export via Kadoa, filtered by transaction date. Missing filings are unknown. Georgia donations, lobbying, personal finances and spending have separate source portals.</p>
  <p><b>Other coverage</b> · 2020–26 executive orders, 2026 general and runoff contests, selected local listings and meeting topics, school district directory and selected board members. Meetings use VoteGA’s keyword categories. Individual attendance, district opinion, all promises and conflicts have no comprehensive verified dataset here.</p>
- <p><b>Equal treatment</b> · Same filters, labels, ordering and formulas for all parties. No partisan weights or overall scores. The comparison denominator includes only shared binary choices, excluding identified speaker elections. Personal agreement uses your selected binary choices. No demographic or district inference.</p>
+ <p><b>Equal treatment</b> · Same filters, labels, ordering and formulas for all parties. Overall participation is 100 times recorded yea and nay votes divided by yea, nay, present and not-voting statuses on eligible motions. Excused and unknown votes are excluded. All parties use the same formula. The comparison denominator includes only shared binary choices, excluding identified speaker elections. Personal agreement uses your selected binary choices. No demographic or district inference.</p>
  ${jump("fix")}${link("https://www.votega.org/", "VoteGA")}${link("https://voteview.com/articles/data_help_votes", "Vote codes")}${link("https://www.fec.gov/campaign-finance-data/all-candidates-file-description/", "FEC fields")}
  </div><div class="panel"><h2>Where the records come from</h2><p>VoteGA.org · Adapted, filtered, joined and compressed under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")} Original sources include the Georgia General Assembly, Georgia Secretary of State, Governor, local public offices, Clerk of the House, Senate and Congress.gov. ZIP data uses Georgia reapportionment plans, Census blocks, HUD–USPS and USPS. Portrait credits appear on profiles. Third-party media rights remain with their owners.</p>
  <p>Lewis, Jeffrey B., Keith Poole, Howard Rosenthal, Adam Boche, Aaron Rudkin, and Luke Sonnet (2026). ${link("https://voteview.com/", "Voteview: Congressional Roll-Call Votes Database")} Campaign totals from the Federal Election Commission. Files may be revised after this snapshot.</p>
@@ -1001,6 +999,7 @@ async function start() {
   $("menu").innerHTML =
     '<option value="">Menu</option>' +
     Object.entries(pages)
+      .filter(([k]) => k !== "official")
       .map(([k, v]) => '<option value="' + k + '">' + esc(v) + "</option>")
       .join("");
   loadPrefs();

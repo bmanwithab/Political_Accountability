@@ -18,6 +18,36 @@ with sync_playwright() as w:
         p.evaluate(s)
         p.wait_for_timeout(130)
 
+    p.set_default_timeout(7000)
+    with p.expect_popup() as popup:
+        p.locator('a[href="#official?id=O000174"]').first.click()
+    profile=popup.value
+    profile.wait_for_selector(".dial")
+    print(profile.locator(".rating").inner_text())
+    profile.set_viewport_size({"width":1280,"height":940})
+    profile.screenshot(path="/tmp/view.png")
+    profile.close()
+    action("go('unity')")
+    for ch in ["GA House","GA Senate","US House","US Senate"]:
+        p.select_option('#ch',label=ch)
+        assert p.evaluate("analyticalRows.every(x=>x.n>=2&&!(x.same&&x.split)&&(!x.same||x.both))")
+    p.select_option('#uy',label='2025')
+    assert p.locator('#summary').inner_text().count('N/A')>=2
+    p.select_option('#focusMember',value="O000174")
+    assert p.evaluate("activePairs[0].k==='W000790'")
+    p.locator("#partners button").first.click()
+    assert p.evaluate("eligible.length===activePairs[0].n")
+    action("go('community')")
+    assert '3,246' in p.locator('#population').inner_text()
+    assert p.locator('#place option').count()==835
+    assert p.locator('#townRows article').count()==13
+    assert p.evaluate("Array.from(document.links).every(l=>l.target==='_blank')")
+    p.context.route("**/*.pdf*",lambda route:route.fulfill(body="PDF tab test"))
+    with p.expect_popup() as pdf:
+        p.locator('#townRows a').first.click()
+    assert ".pdf" in pdf.value.url
+    pdf.value.close()
+    assert p.evaluate("route==='community'")
     for x in p.evaluate("Object.keys(pages)"):
         action("go('" + x + "')")
         assert p.evaluate("document.body.scrollWidth") <= 390
@@ -33,14 +63,17 @@ with sync_playwright() as w:
         assert '<a href' not in p.locator('.profile-header').inner_text()
         p.locator('.history summary').click()
         assert p.locator('.history .term').count() >= 3
-        assert p.evaluate('detail.scrollWidth<=detail.clientWidth')
+        assert p.evaluate('document.body.scrollWidth<=390')
         if id=="O000174":
             assert "Courtesy U.S. Senate Historical Office" in p.locator('.profile-header').inner_text()
             assert "117th Congress" in p.locator('.history').inner_text()
             print(p.locator('.history').inner_text()[:550])
-            p.get_by_text("View 2021 votes",exact=True).first.click()
-            p.wait_for_timeout(350)
-            assert p.evaluate("items.length>0&&items.every(v=>v.b==='US Senate' && v.t.startsWith('2021') && v.v.O000174)")
+            with p.expect_popup() as linked:
+                p.locator(".history a").filter(has_text="View 2021 votes").first.click()
+            child=linked.value
+            child.wait_for_selector("#results .record")
+            assert child.evaluate("items.length>0&&items.every(v=>v.b==='US Senate' && v.t.startsWith('2021') && v.v.O000174)")
+            child.close()
         else:
             action("detail.close()")
     action("go('bills','HB 974')")

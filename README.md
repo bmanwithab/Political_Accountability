@@ -1,6 +1,19 @@
-# Georgia Record · v0.1.1 beta
+# Georgia Record · v0.2.0 beta
 
 Search Georgia offices, compare recorded votes and examine financial and local records. This independent static app includes an offline snapshot dated December 27, 2026. No account, API key, ads, analytics, external fonts or server database. External citations and GitHub correction drafts open only when selected.
+
+## Coolify
+
+Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. No database, PHP runtime, build variables or persistent volume are needed. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
+
+After hosting, append `/#official?id=O000174` to the site origin for a sample dashboard, `/#unity` for legislative comparisons or `/#community` for Georgia Census places and selected local decisions. Each official listing opens a shareable dashboard. Linked records open in new tabs. Interactive filters, dialogs and save actions stay in place.
+
+## Release 0.2.0
+
+- The overall participation score is the percentage of eligible roll calls on which the official voted yea or nay. The denominator includes yea, nay, present and not voting. Excludes excused, unknown, paired and announced statuses and recognized nonbinary motions. Missing scores show N/A. This describes a recorded activity, not job performance, integrity or the value of a vote.
+- Common Ground and Divided measure whether strict party majorities choose the same or opposite sides among Georgia members of one chamber. Tied parties count toward the denominator but neither numerator. Only motions with voters from both parties qualify. Unanimity uses all Georgia binary votes with at least two participants. Voting partners compares pairs with ten or more shared votes. Session rosters may miss mid-session changes.
+- Community profiles use the [Census Bureau ACS 2020–24 five-year B02001](https://data.census.gov/table/ACSDT5Y2024.B02001) via [Census Reporter](https://censusreporter.org/tables/B02001/). Run `python tools/communities.py` to regenerate communities.js separately. Counts include Georgia, 159 counties and 675 Census places. No race is inferred for individuals and no racial representation scores are calculated.
+- [Hogansville minutes](https://www.cityofhogansville.org/AgendasAndMinutes.aspx) cover 13 selected motions in six meetings. Direct PDF pages, the proposed city budget and [Troup](https://statnorth.us/school-districts/ga/troup-county) and [Coweta](https://statnorth.us/school-districts/ga/coweta-county) school operating figures are cited in the community view. These curated entries are maintained separately in unity.js. Local spending examples do not establish allocations by race or neighborhood.
 
 ## Open the app
 
@@ -10,7 +23,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use My record to clear them.
+For static hosting copy index.html, style.css, app.js, communities.js, dashboard.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use My record to clear them.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open two officials from the same chamber and choose Add to comparison. Open a roll call to record your own position. Click Sources to audit the datasets.
 
