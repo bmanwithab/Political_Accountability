@@ -61,4 +61,15 @@ assert f'part{len(files) + 1}.js' in grown
 docker = (root / "Dockerfile").read_text()
 for name in re.findall(r'src="([a-z]+\.js)', html):
     assert name in docker, name
+# Bill pages: quotes come in equal numbers from each side, each with a speaker and a source page.
+source = (root / "billpages.js").read_text()
+sides = source.split("sides: {")[1:]
+assert sides
+for block in sides:
+    favor, against = block.split("against:")
+    against = against.split("\n    },")[0]
+    count = [len(re.findall(r'"https://|wabe \+ "', x)) for x in (favor, against)]
+    assert count[0] == count[1] > 0, block[:200]
+for number in re.findall(r'^  "((?:[HS][BR]) \d+)":', source, re.M) + re.findall(r'^  "2025-2026\|(.+?)":', source, re.M):
+    assert number in r["bills"], number
 print("release checks passed")
