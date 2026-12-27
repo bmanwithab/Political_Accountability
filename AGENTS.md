@@ -6,7 +6,7 @@ Applies to the entire repository. Read this file and README.md before editing. C
 
 Georgia Record is a nonpartisan public accountability dashboard for Georgia. Someone on a phone should be able to find an official, understand a number and inspect the public evidence without opening a spreadsheet or reading code.
 
-The v0.2.0 beta ships a dated 2017–2026 snapshot. Different sources cover different years. The browser runs plain HTML, CSS and JavaScript with no build step, API key, PHP service, Node server or database. Use a modern browser with DecompressionStream. From the repository root, run
+The v0.3.0 beta ships a dated 2017–2026 snapshot. Different sources cover different years. The browser runs plain HTML, CSS and JavaScript with no build step, API key, PHP service, Node server or database. Use a modern browser with DecompressionStream. From the repository root, run
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
@@ -20,7 +20,10 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | --- | --- |
 | index.html and style.css | Page shell, navigation, script order and responsive layout |
 | app.js | Snapshot loading, hash routes, search, votes, comparisons, sources and browser preferences |
-| dashboard.js | Per-official dashboard, score formulas and outbound category links |
+| dashboard.js | Per-official dashboard sections, score formulas and chamber medians |
+| scorecard.js | Scorecard rows, issue matching, spending votes, election reminder and corrections log |
+| records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
+| tools/explanations.json | Labeled AI summaries of Georgia measures |
 | unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
 | part*.js | Generated compressed snapshot. Load in numeric order. Never hand-edit individual records here |
 | communities.js | Separate generated Census estimates and margins of error |
@@ -40,6 +43,10 @@ Keep stable IDs and hash routes working across refreshes. A local seat index may
 - Escape all imported text, including photo credits. Validate link protocols. Never render imported HTML directly. Preserve upstream credits, image rights and VoteGA CC BY-SA 4.0 attribution.
 - Use the same eligibility, ordering, labels and visual treatment for every party. Report inconvenient findings as faithfully as favorable ones. Separate facts, official claims, estimates and interpretation.
 - Keep personal choices, stars and comparisons local to the browser. Preserve or migrate the ga-record-1 storage format. Do not publish choices as district polling. Do not introduce tracking, expose secrets or commit the raw cache.
+
+- Lead each dashboard with what matters most to a constituent. Keep the section order in dashboard.js identical for everyone. Use neutral colors only: yea is pine, nay is gold, and no party gets a color. List parties alphabetically.
+- Key votes follow one mechanical rule in `isKey`. Never hand-pick votes for an official.
+- `earlierRecord` in app.js joins two source records for one person. Add entries only after confirming identity in a public source.
 
 ## Scoring and evidence
 
@@ -75,9 +82,9 @@ For UI changes, test mobile and desktop, direct URL reloads, new-tab behavior, a
 
 Use a separate checkout and fresh raw directory. The fetcher reuses cached files and the builder replaces part files. Review the target sessions, source licenses and dates before running a refresh. No unattended refresh is configured.
 
-**Known v0.2.0 rebuild hazard** — tools/build.py currently replaces the entire script region from part0.js through app.js. This also drops communities.js, unity.js and dashboard.js. Before the next refresh, narrow replacement to the part scripts and add a regression test. Preserve those three scripts before app.js. Do not ship a rebuild until the dashboard and bundle both pass.
+tools/build.py replaces only the part scripts in index.html, and tools/check.py tests that. Keep the plain `style.css` and `app.js` style references in index.html, because deploy/package.sh rewrites them.
 
-After addressing that hazard, use the following sequence from the root.
+Run the following sequence from the root.
 
 ```sh
 python tools/fetch.py
@@ -108,10 +115,14 @@ Open [the container dashboard](http://127.0.0.1:8080/#official?id=O000174). Chec
 
 This is a backlog. Work on the requested item and keep unrelated changes separate.
 
-1. **Reliable releases.** Fix the builder script replacement, test a clean rebuild, stabilize local seat IDs, and add CI checks for the snapshot, scoring, browser UI, offline export and Docker image.
+1. **Reliable releases.** Test a clean rebuild, stabilize local seat IDs, and add CI checks for the snapshot, scoring, browser UI, offline export and Docker image.
 2. **Data freshness.** Add per-source timestamps, import validation, failure reporting, versioned snapshots and rollback. Review source changes before enabling a scheduled refresh.
 3. **Local coverage.** Expand Hogansville, Troup and Coweta council, commission and school board records. Track named motions, contracts, zoning and actual expenditures with page citations. Show exactly which meetings and jurisdictions are covered.
 4. **Accountability evidence.** Expand state campaign finance, lobbying, disclosures and promise tracking. Preserve dated statements, subsequent actions, source conflicts and a public correction history. Review any new score with the owner before changing the public formula.
 5. **Participation and expansion.** Keep Georgia as the pilot. Before collecting constituent responses, design consent, privacy, identity and district verification, abuse controls, retention and sampling disclosures. Add a backend only when shared state is required.
 
 For handoff, report the branch and commit, changes, checks run, gaps and deployment status. Never claim an untested build or deployment succeeded.
+- Run `python tools/records.py CACHE_DIR` to rebuild records.js. Its inputs are listed at the top of the script.
+- Scorecard rows are identical for every official. Never blend rows into one grade, and never mark a promise kept or broken without a dated quote, public evidence and a reviewed method.
+- Write explanations in tools/explanations.json only from the official title and abstract. Describe what the measure does. Do not argue for or against it.
+- Add every data fix to `corrections` in scorecard.js.
