@@ -1498,3 +1498,66 @@ blockquote {
   border-left: 3px solid currentColor;
   overflow-wrap: anywhere;
 }
+
+/* Position changes and claim lookup */
+.change {
+  border-top: 1px solid var(--line);
+  padding: 18px 0;
+}
+.change h4 {
+  font-size: 17px;
+  line-height: 1.35;
+  margin: 0 0 12px;
+}
+.change h5 {
+  font-size: 15px;
+  margin: 12px 0 4px;
+}
+.change .votes .vote:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.timeline {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 4px 20px;
+  padding-bottom: 14px;
+}
+.timeline time {
+  color: var(--soft);
+  font-size: 15px;
+}
+.timeline li > div {
+  border-left: 2px solid var(--rest);
+  padding-left: 16px;
+}
+.switchers div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+#claimform {
+  max-width: 680px;
+}
+#claim {
+  min-height: 76px;
+}
+#claimform .tools {
+  margin: 12px 0;
+}
+.reading .tools {
+  margin: 8px 0 12px;
+}
+@media (max-width: 640px) {
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -44,6 +44,13 @@ Campaign promises
   fact with the number of the promise it belongs to. Don't say whether a promise was
   kept. People decide that.
 
+Positions
+- A position is a dated statement of where the official stands on one issue, in their own
+  words. Save it with kind "position" and the date it was said.
+- When you are asked whether a position changed, look for early and late statements, for
+  statements that stayed the same, and for the official's own explanation. Save each one.
+  Don't say that a position changed. People compare the statements.
+
 Fairness
 - Treat every party and official the same way. Look for evidence on every side of the
   question, including evidence against the way it is worded, and save what you find
@@ -95,9 +102,9 @@ TOOLS = [
         },
         date={
             "type": "string",
-            "description": "YYYY-MM-DD. For a promise, the day it was said. Otherwise the page's own date, if shown.",
+            "description": "YYYY-MM-DD. For a promise or position, the day it was said. Otherwise the page's own date, if shown.",
         },
-        kind={"type": "string", "enum": ["fact", "promise"], "description": "Leave out for a fact."},
+        kind={"type": "string", "enum": ["fact", "promise", "position"], "description": "Leave out for a fact."},
         promise={"type": "integer", "description": "For evidence, the number of the saved promise it is about."},
     ),
 ]
@@ -299,14 +306,14 @@ class Research:
             raise ToolError("Quote one passage of 5 to 100 words.")
         if not has_quote(self.pages[url]["content"], quote):
             raise ToolError("That passage is not on the page. Copy it exactly, without joining separate parts.")
-        if kind not in ("fact", "promise"):
-            raise ToolError("The kind is fact or promise.")
+        if kind not in ("fact", "promise", "position"):
+            raise ToolError("The kind is fact, promise or position.")
         if not is_date(date):
             date = ""
-        if kind == "promise":
+        if kind != "fact":
             promise = None
             if not date:
-                raise ToolError("Give the date the promise was made as YYYY-MM-DD.")
+                raise ToolError(f"Give the date of the {kind} as YYYY-MM-DD.")
         elif promise is not None and promise not in self.promises:
             raise ToolError("There is no saved promise with that number.")
         key = (url, " ".join(words(quote)), " ".join(words(claim)))

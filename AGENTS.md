@@ -26,6 +26,8 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | live.js | Merges downloaded records into the snapshot and shows donors, filings, lobbying and spending by place |
 | records.js | Generated outcomes, Congress bills, vetoes and contacts. Rebuild with tools/records.py |
 | tools/explanations.json | Labeled AI summaries of Georgia measures |
+| check.js | "Is this true?" claim search. Reads a claim and finds matching records, with no verdict |
+| changes.js | Position changes: vote comparisons by rule, and reviewed statement pairs |
 | unity.js | Session-based party comparisons, voting partners, local decisions and spending examples |
 | part*.js | Generated compressed snapshot. Load in numeric order. Never hand-edit individual records here |
 | communities.js | Separate generated Census estimates and margins of error |
@@ -131,3 +133,6 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Run `python tools/test_updates.py DIR` after changing updates/update.py. Copy DIR into the packaged site's live/ folder and run `tools/test_ui.py URL --part live`.
 - Never let a downloaded name replace the person on an existing statewide page. Office ids outlast officeholders.
 - Do not publish the names of individual donors. Show committees, and employers in total.
+- Never add a verdict, rating or score to a claim search, and never print the claim as a heading or page title, because anyone can share a link with any text in it.
+- Never call an opposite vote a flip-flop or a change of mind. Keep the three kinds in changes.js apart and show a source for each side. A pair of statements needs the review described in research/README.md.
+- Entries in `sameTopic` in check.js must be neutral. Include the terms each side uses.

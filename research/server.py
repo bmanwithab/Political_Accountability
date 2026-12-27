@@ -49,7 +49,9 @@ create table if not exists findings (
   -- Set only by the reviewer.
   name text not null default '', status text not null default 'new', approved text not null default '',
   outcome text not null default '', second_review integer not null default 0,
-  asked text not null default '', response text not null default ''
+  asked text not null default '', response text not null default '',
+  -- A position that differs from an earlier one, and the issue both are about.
+  earlier integer references findings(id), topic text not null default ''
 );
 create index if not exists findings_run on findings(run);
 """
@@ -70,6 +72,11 @@ def prepare():
     DATA.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DATA / "research.db")
     db.executescript(SCHEMA)
+    # A database made before positions were added lacks these two.
+    if "earlier" not in {column[1] for column in db.execute("pragma table_info(findings)")}:
+        db.execute("alter table findings add column earlier integer references findings(id)")
+        db.execute("alter table findings add column topic text not null default ''")
+        db.commit()
     db.close()
     query("update runs set status='failed', note='The service restarted during this run.' where status='running'")
     for run in query("select id from runs where status='waiting' order by id"):
@@ -132,29 +139,38 @@ def review(finding_id, sent):
 
 
 def decide(finding_id, sent):
-    text = {k: str(sent.get(k) or "").strip() for k in ("status", "official", "kind", "claim", "date", "outcome", "asked", "response")}
-    promise = sent.get("promise") or None
+    text = {k: str(sent.get(k) or "").strip() for k in ("status", "official", "kind", "claim", "date", "outcome", "asked", "response", "topic")}
+    promise, earlier = sent.get("promise") or None, sent.get("earlier") or None
     second = sent.get("second_review") is True
     evidence = query("select official from findings where promise=? and status='approved'", finding_id)
+    later = query("select official, min(date) date from findings where earlier=? and status='approved' group by official", finding_id)
 
     if text["status"] not in ("new", "approved", "dismissed"):
         raise ValueError("Unknown decision.")
     if text["status"] != "approved":
         if evidence:
             raise ValueError("Withdraw the evidence for this promise first.")
+        if later:
+            raise ValueError("Withdraw the later statement that is compared with this one first.")
         query("update findings set status=?, approved='' where id=?", text["status"], finding_id)
         return
 
     if text["official"] not in BY_ID:
         raise ValueError("Choose the official from the list.")
-    if text["kind"] not in ("fact", "promise"):
-        raise ValueError("Choose fact or campaign promise.")
+    if text["kind"] not in ("fact", "promise", "position"):
+        raise ValueError("Choose fact, campaign promise or position.")
     if not 10 <= len(text["claim"]) <= 500:
         raise ValueError("Write the claim in 10 to 500 characters.")
     if text["date"] and not agent.is_date(text["date"]):
         raise ValueError("Enter a real date that is not in the future.")
     if evidence and (text["kind"] != "promise" or evidence[0]["official"] != text["official"]):
         raise ValueError("Withdraw the evidence for this promise before you change its type or official.")
+    if later and (text["kind"] != "position" or later[0]["official"] != text["official"] or not "" < text["date"] < later[0]["date"]):
+        raise ValueError("Withdraw the later statement compared with this one before you change its type, official or date.")
+    if len(text["response"]) > 1000:
+        raise ValueError("Keep the office's response under 1,000 characters.")
+    if text["kind"] != "position" or not earlier:
+        earlier, text["topic"] = None, ""
     if text["kind"] == "promise":
         promise = None
         if not text["date"]:
@@ -168,8 +184,28 @@ def decide(finding_id, sent):
                 raise ValueError("Someone with a different political viewpoint must review it before you rate it.")
             if not agent.is_date(text["asked"]):
                 raise ValueError("Enter the date you asked the office to respond.")
-        if len(text["response"]) > 1000:
-            raise ValueError("Keep the office's response under 1,000 characters.")
+    elif text["kind"] == "position":
+        promise = None
+        text["outcome"] = ""
+        if not text["date"]:
+            raise ValueError("Enter the date the statement was made.")
+        if earlier is None:
+            text.update(asked="", response="")
+            second = False
+        else:
+            compared = query(
+                "select date from findings where id=? and kind='position' and status='approved' and official=?", int(earlier), text["official"]
+            )
+            if not compared:
+                raise ValueError("Approve the earlier statement first, for the same official.")
+            if compared[0]["date"] >= text["date"]:
+                raise ValueError("The statement you compare with must have an earlier date.")
+            if not 3 <= len(text["topic"]) <= 100:
+                raise ValueError("Name the issue in 3 to 100 characters, in neutral words.")
+            if not second:
+                raise ValueError("Someone with a different political viewpoint must review the comparison before it is shown.")
+            if not agent.is_date(text["asked"]):
+                raise ValueError("Enter the date you asked the office for its explanation.")
     else:
         text.update(outcome="", asked="", response="")
         second = False
@@ -180,14 +216,14 @@ def decide(finding_id, sent):
             raise ValueError("Approve the promise first, for the same official.")
     query(
         """update findings set status='approved', official=?, name=?, kind=?, claim=?, date=?, promise=?, outcome=?,
-        second_review=?, asked=?, response=?, approved=case approved when '' then ? else approved end where id=?""",
+        second_review=?, asked=?, response=?, earlier=?, topic=?, approved=case approved when '' then ? else approved end where id=?""",
         text["official"], BY_ID[text["official"]]["name"], text["kind"], text["claim"], text["date"], promise, text["outcome"],
-        second, text["asked"], text["response"], agent.today().isoformat(), finding_id,
+        second, text["asked"], text["response"], earlier, text["topic"], agent.today().isoformat(), finding_id,
     )
 
 
 def published():
-    """Approved findings for the public site, with evidence nested under its promise."""
+    """Approved findings for the public site. Evidence sits under its promise, and an earlier position under the later one."""
     rows = query("select * from findings where status='approved' order by date desc, id")
     # The name was stored at approval, so the site can drop a finding if an office's id passes to someone else.
     fields = ("id", "official", "name", "kind", "claim", "quote", "url", "title", "date", "retrieved", "approved")
@@ -198,7 +234,10 @@ def published():
             proof = [shown[r["id"]] for r in rows if r["promise"] == row["id"]]
             item["evidence"] = proof
             item.update({f: row[f] for f in ("outcome", "asked", "response")})
-    return [shown[r["id"]] for r in rows if not r["promise"]]
+        if row["earlier"]:
+            item.update({f: row[f] for f in ("topic", "asked", "response")}, earlier=shown[row["earlier"]])
+    nested = {row["earlier"] for row in rows}
+    return [shown[r["id"]] for r in rows if not r["promise"] and r["id"] not in nested]
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -21,14 +21,16 @@ const pages = {
   local: "Local meeting records",
   schools: "School districts",
   sources: "Sources and limits",
-  claims: "Promises and positions",
+  claims: "Promises",
+  check: "Is this true?",
+  changes: "Position changes",
   fix: "Report a correction",
   official: "Official dashboard",
   more: "All pages",
 };
 // Seven top-level sections. Related pages appear as tabs under the heading.
 const sections = [
-  ["Officials", ["people", "compare", "my"]],
+  ["Officials", ["people", "check", "changes", "compare", "my"]],
   ["Votes", ["votes", "unity"]],
   ["Bills", ["bills", "budget", "orders"]],
   ["Money", ["money", "trades", "ethics"]],
@@ -53,6 +55,8 @@ const shortNames = {
   schools: "Schools",
   sources: "Sources",
   claims: "Promises",
+  check: "Is this true?",
+  changes: "Position changes",
   fix: "Corrections",
 };
 const names = {
@@ -301,6 +305,7 @@ function render(keep = false) {
     else $("page").innerHTML = special[route]();
     if (route === "unity") refreshUnity();
     if (route === "community") showCommunity();
+    if (route === "changes") setTimeout(() => $("allchanges") && drawAllChanges(8), 30);
   }
   if (route === "official" && scope) startDashboard();
   if (route === "home") startHome();
@@ -446,9 +451,10 @@ const motionGuide = [
   [/\btable\b/i, "Set aside", "A yea vote sets the matter aside, which usually ends it.", "step"],
   [/proceed/i, "Start considering it", "A yea vote brings the matter up for consideration. It does not pass it.", "step"],
   [/discharge/i, "Bring out of committee", "A yea vote takes the measure out of committee so the chamber can consider it.", "step"],
+  [/remove from/i, "Take off a calendar", "A yea vote removes the measure from the list of local bills to be passed together. It does not decide the measure.", "step"],
   [/adjourn|journal|quorum|call of the house|attendance|instruct|appeal|decision of the chair|point of order|reconsider|refer|postpone/i, "Procedural motion", "This vote concerns how the chamber runs, not the content of a bill.", "step"],
   [/nomination/i, "Confirm a nominee", "A yea vote supports confirming the nominee.", "nominee"],
-  [/on (agreeing to )?the amendment/i, "Change the measure", "A yea vote supports this proposed change. The measure itself can still receive a separate vote.", "step"],
+  [/on (agreeing to )?the amendment|adopt(ion of)? (the )?(committee )?sub/i, "Change the measure", "A yea vote supports this proposed change. The measure itself can still receive a separate vote.", "step"],
   [/veto|objections of the president/i, "Override a veto", "A yea vote supports enacting the measure over a veto.", "final"],
   [/conference|\bccr\b/i, "Approve the House and Senate compromise", "A yea vote accepts the version negotiated between the two chambers.", "final"],
   [/suspend the rules and concur/i, "Accept the other chamber’s version by fast track, which needs two-thirds", "A yea vote accepts changes made by the other chamber under a faster process. More yeas than nays is not enough. It needs two-thirds.", "final"],
@@ -523,6 +529,8 @@ function home() {
  <section><div class="head"><h2>Do the parties agree?</h2>${pageLink("unity", "Explore the votes")}</div><p class="lead">How often most voting Georgia Democrats and most voting Georgia Republicans took the same side since 2017.</p><div id="agree"><p class="muted" role="status">Counting votes…</p></div></section>
  <section><div class="head"><h2>Statewide offices and U.S. Senate</h2>${pageLink("people", "All current officials")}</div>${grid(["ga-governor", "ga-lt-governor", ...all.filter((p) => p.b === "US Senate" && current(p)).map((p) => p.id), "ga-secretary-of-state", "ga-attorney-general"].map(holder))}</section>
  <section><h2>Look something up</h2><div class="doors">${[
+   ["check", "Is this true?", "Type something you heard about an official and see the votes, quotes and sources."],
+   ["changes", "Position changes", "Where an official’s votes or statements differed, with both sources."],
    ["elections", "2026 election results", "Who won each state and federal seat in November and December."],
    ["money", "Campaign money", "What federal candidates raised and spent, from FEC reports."],
    ["bills", "Georgia bills", "Every bill and resolution from the 2025–26 session, with its status."],
@@ -1072,6 +1080,8 @@ const special = {
     `<p class="lead">State campaign finance, personal financial disclosures and lobbying are kept in separate official databases. Search them by name.</p>${note("A donation, trade or committee seat alone does not prove a conflict of interest. We don’t score or accuse anyone.")}
  <section><h2>Georgia</h2><div class="links">${portals.state()}</div></section><section><h2>Congress</h2><div class="links">${portals.federal()}${pageLink("trades", "Stock trades in this site")}${pageLink("money", "Campaign money in this site")}</div></section>`,
   claims: promisesPage,
+  check: checkPage,
+  changes: changesPage,
   fix: () =>
     `<p class="lead">Tell us what is wrong, which record it is on, and link to public evidence. Corrections are public on GitHub, so leave out personal information. You will review it before it is posted.</p><label class="field"><span>What needs correcting?</span><textarea id="issue" rows="6"></textarea></label><div class="tools">${btn("Continue on GitHub", `window.open('https://github.com/bmanwithab/Political_Accountability/issues/new?title=Record+correction&body='+encodeURIComponent(val('issue')),'_blank','noopener')`, "primary")}${btn("Save a copy", `download('correction.txt',val('issue'),'text/plain')`)}</div><section><h2>Corrections made</h2><div class="rows">${corrections.map(([d, t, s]) => row(day(d), t, esc(s))).join("")}</div></section>`,
   sources: () => `<div class="prose"><p class="lead">Snapshot dated December 27, 2026, covering votes since 2017. ${updatedNote()} Each source has its own cutoff.</p>
@@ -1082,7 +1092,8 @@ const special = {
  <h3>Voting with the other party</h3><p>How often a member’s vote matched most of the other party’s voting Georgia members in that chamber. Votes where the other party tied or had no one voting are left out. Party comes from the roster for that session. When a member voted in a session but is missing from its roster, we use their previous listing in that chamber.</p>
  <h3>Key votes</h3><p>Final votes on bills and resolutions decided 60 to 40 or closer, newest first. Amendments, nominations, debate rules and other procedural steps are left out. The rule reads the motion’s wording, so it can miss unusual ones. It does not judge which issues matter.</p>
  <h3>Issues</h3><p>Matched by words in a measure’s official title. Nominations and votes covering four or more measures are left out. A vote can count under several issues.</p>
- <h3>Voted both ways on one bill</h3><p>Measures where a member voted both yea and nay on final votes in the same chamber and session. The text is often amended or replaced between votes.</p>
+ <h3>Position changes</h3><p>Voting both ways on one bill means a yea and a nay on final votes in the same chamber and session. We list repeats of the same motion apart from votes on different steps, because the text is often amended or replaced between steps. We also compare bills with the same official title across sessions, leaving out budgets and chamber rules. Changes in statements need a person’s review. ${pageLink("changes", "Full method")}</p>
+ <h3>Is this true?</h3><p>The search reads the official’s name, years, bill numbers and topic words in a claim. It matches those words, and a short public list of similar terms, to official titles and summaries. Rare words count for more. When a claim names an act or bill number, votes on that measure come first. It never rates a claim, and the claim is not sent to us.</p>
  <h3>Spending supported</h3><p>Yea votes among a member’s final yea or nay votes on measures titled as appropriations.</p>
  <h3>Bills introduced</h3><p>Only the lead sponsor is credited. A bill counts as law when the governor signed it, or when Congress.gov says it became public law.</p>
  <h3>Plain-English summaries</h3><p>AI wrote the summaries of ${num(Object.values(R.bills).filter((b) => b[4]).length)} Georgia measures that had close final votes, using only the official title and abstract. They are labeled. Other bills show the official summary, which our source cuts at 500 characters.</p>

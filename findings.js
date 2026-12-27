@@ -38,7 +38,7 @@ const aiFindingNote = () => `<p class="muted">AI helped find these sources. A pe
 
 function findingsSection(p) {
   const promises = promisesOf(p),
-    facts = findingsOf(p).filter((f) => f.kind !== "promise");
+    facts = findingsOf(p).filter((f) => f.kind !== "promise" && !f.earlier);
   if (!promises.length && !facts.length) return "";
   return `${promises.length ? `<h3>Campaign promises</h3><div class="rows">${promises.map(promiseCard).join("")}</div>` : ""}${facts.length ? `<h3>Reviewed findings</h3><div class="rows">${facts.map(findingRow).join("")}</div>` : ""}${aiFindingNote()}`;
 }
@@ -65,5 +65,5 @@ function promisesPage() {
  <section><h2>How a promise is rated</h2><p>We mark a promise kept, partly kept, broken or still open only with all of these: the official’s own dated words, public evidence of what happened, and a review by people from more than one political viewpoint. We also ask the office to respond first. Until then it says “Not rated”. We don’t turn promises into a percentage, because that would depend on which ones we looked at.</p></section>
  <section><h2>Statements from offices</h2><p>These are the offices’ own claims. Neither has been independently checked.</p><div class="rows">${Object.entries(statements)
    .map(([k, s]) => `<h3>${pageLink("official", P[k].n, { id: k }, "")}</h3>${s}`)
-   .join("")}</div></section>${note("To see whether someone’s position changed, search a topic in " + pageLink("votes", "Votes") + " and read the motions across years. Bills with similar titles can say different things.")}`;
+   .join("")}</div></section>${note("To see where votes or statements differed, open " + pageLink("changes", "Position changes") + ".")}`;
 }

@@ -75,6 +75,12 @@ Every address except `/health` and `/public/findings.json` needs the password th
 
 `officials.json` lists the officials. Run `python tools/officials.py` from the repository root after the public snapshot changes. The public site can add new officials between snapshots. They can't be picked here until this file is rebuilt.
 
+## Position changes
+
+A finding can be a **Position on an issue**, which is a dated statement in the official's own words. To show that a position changed, approve the earlier statement first. Then open the later one, pick the earlier one in "Earlier statement that differs", and name the issue in neutral words. The comparison needs a second reviewer with a different political viewpoint and the date you asked the office for its explanation. The office's reply is printed with the entry.
+
+Compare statements only when they answer the same question. The public site compares votes by itself, so nobody needs to enter those.
+
 ## Tests
 
 ```sh

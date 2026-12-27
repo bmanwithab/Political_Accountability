@@ -40,8 +40,8 @@ function changedVotes(p) {
   const seen = new Map();
   for (const v of votesOf(p)) {
     const vote = castBy(p, v);
-    if (v.docs.length !== 1 || !v.docs[0][0] || !isFinal(v) || !canVote(v) || !binary(vote)) continue;
-    const k = v.b + v.k + norm(v.docs[0][0]);
+    const k = measureKey(v);
+    if (!k || !binary(vote)) continue;
     seen.set(k, [...(seen.get(k) || []), v]);
   }
   return [...seen.values()].filter((a) => new Set(a.map((v) => castBy(p, v))).size > 1);
@@ -79,7 +79,7 @@ function scorecard(p, x) {
       [
         ["Overall participation score", ...(m.score === null || !vs.length ? none(noVotes) : [`${m.score.toFixed(1)} <small>/ 100</small>`, `Voted yea or nay on ${num(m.cast)} of ${num(m.counted)} eligible votes. It measures activity, not quality.`, jump("votes", "See the votes")])],
         ["Voting attendance", ...(m.counted ? [`${num(here)} of ${num(days)} <small>days</small>`, `Voting days when they cast a vote or answered present. They missed ${plural(m.missed, "vote")}, plus ${num(m.excused)} excused. No daily attendance list is in our sources.`, m.missed || m.excused ? `<button type="button" class="link" onclick="setLens('missed');jumpTo('votes')">See missed votes</button>` : ""] : none(noVotes))],
-        ["Voted both ways on one bill", ...(m.counted ? [num(changed), changed ? "Measures where they voted both yea and nay on final votes in one session. The text may have changed in between." : "No measure where they voted both ways on final votes in one session.", changed ? jump("patterns", "See each one") : ""] : none(noVotes))],
+        ["Voted both ways on one bill", ...(m.counted ? [num(changed), changed ? "Measures where they voted both yea and nay on final votes in one session. The text may have changed in between." : "No measure where they voted both ways on final votes in one session.", changed ? jump("changes", "See each one") : ""] : none(noVotes))],
       ],
     ],
     [
@@ -141,15 +141,6 @@ function setIssue(k) {
   setLens("final");
   jumpTo("votes");
 }
-function changedList(p, list) {
-  return list.length
-    ? `<h3>Voted both ways on one bill</h3><p class="muted">Final votes on the same measure in the same session. Bills are often amended or fully rewritten between votes, so this may not be a change of mind.</p><div class="votes">${list
-        .slice(0, 5)
-        .map((a) => a.map((v) => voteRow(v, p)).join(""))
-        .join("")}</div>${list.length > 5 ? `<details><summary>${num(list.length - 5)} more</summary><div class="votes">${list.slice(5).map((a) => a.map((v) => voteRow(v, p)).join("")).join("")}</div></details>` : ""}`
-    : "";
-}
-
 // Facts placed side by side. No matching of trades to committees, because that would imply a finding.
 function conflicts(p, trades) {
   const tally = new Map();
@@ -199,6 +190,7 @@ function reminder() {
 
 // Public log of data corrections. Add the newest first.
 const corrections = [
+  ["2026-12-27", "Votes to take a bill off the local calendar", "Votes on removing a measure from a calendar, or on adopting a substitute text, were counted as final votes on the bill. They now count as steps, which lowers some “voted both ways” and key vote counts."],
   ["2026-12-27", "Votes by David Scott and Marjorie Taylor Greene in 2025–26", "They were left out of party comparisons because the source roster omitted them. They now count, which changed some U.S. House percentages slightly."],
   ["2026-12-27", "Georgia House District 113", "The suspended representative was missing from ZIP code results. They now appear, marked as suspended."],
   ["2026-12-27", "Campaign totals", "Some totals added two records for one person, which could count transfers twice. Records are now listed separately."],

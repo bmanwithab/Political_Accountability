@@ -51,7 +51,7 @@
         <datalist id="people"></datalist>
         <label for="question">What should be researched?</label>
         <textarea id="question" rows="3" minlength="10" maxlength="1000" required aria-describedby="hint"></textarea>
-        <div class="muted" id="hint"><button type="button" id="promises" class="link">Use the campaign promises question</button></div>
+        <div class="muted" id="hint"><button type="button" id="promises" class="link">Use the campaign promises question</button> <button type="button" id="positions" class="link">Use the position changes question</button></div>
         <button>Start research</button>
         <span id="problem" role="alert"></span>
       </form>
@@ -85,6 +85,11 @@
       const officials = new Map(); // id to label
       const labels = new Map(); // label to id
       let approvedPromises = [];
+      let approvedPositions = [];
+      function keepApproved(list) {
+        approvedPromises = list.filter((f) => f.kind === "promise");
+        approvedPositions = list.filter((f) => f.kind === "position").sort((a, b) => a.date.localeCompare(b.date));
+      }
       const DECISIONS = { new: "Not reviewed", approved: "Approved for the public site", dismissed: "Dismissed" };
       const OUTCOMES = [["", "Not rated"], ["kept", "Kept"], ["partly", "Partly kept"], ["broken", "Broken"], ["open", "Still open"]];
 
@@ -107,10 +112,12 @@
         const claim = el("textarea", "", { rows: 2, maxLength: 500, value: f.claim });
         const who = el("input", "", { value: officials.get(f.official) || "", placeholder: "Pick from the list", autocomplete: "off" });
         who.setAttribute("list", "people");
-        const kind = choice([["fact", "Fact"], ["promise", "Campaign promise"]], f.kind);
+        const kind = choice([["fact", "Fact"], ["promise", "Campaign promise"], ["position", "Position on an issue"]], f.kind);
         const date = el("input", "", { type: "date", value: f.date });
         const promise = el("select");
         const outcome = choice(OUTCOMES, f.outcome);
+        const earlier = el("select");
+        const topic = el("input", "", { value: f.topic, maxLength: 100, placeholder: "Neutral words, such as Offshore drilling" });
         const second = el("input", "", { type: "checkbox", checked: !!f.second_review });
         const asked = el("input", "", { type: "date", value: f.asked });
         const response = el("textarea", "", { rows: 2, maxLength: 1000, value: f.response });
@@ -119,9 +126,11 @@
 
         const about = field("Evidence for a promise", promise);
         const dated = field("Date", date);
-        const rating = el("fieldset", "", {}, el("legend", "Was the promise kept?"),
-          el("p", "A rating needs approved evidence, a second reviewer with a different political viewpoint and a request to the office for its response.", { className: "muted" }),
-          field("Outcome", outcome),
+        const legend = el("legend");
+        const needs = el("p", "", { className: "muted" });
+        const rated = field("Outcome", outcome);
+        const compared = el("div", "", { className: "pair" }, field("Earlier statement that differs", earlier), field("Issue", topic));
+        const rating = el("fieldset", "", {}, legend, needs, rated, compared,
           el("label", "", {}, second, "A second reviewer with a different political viewpoint agrees"),
           el("div", "", { className: "pair" }, field("Date the office was asked to respond", asked), field("The office’s response, if any", response)));
         function adapt() {
@@ -134,12 +143,24 @@
             ...mine.map((p) => el("option", p.claim, { value: p.id })),
             ...(waiting ? [el("option", "The promise it was found for (approve that first)", { value: current })] : []));
           promise.value = current;
-          about.hidden = isPromise;
-          rating.hidden = !isPromise || f.status !== "approved";
-          dated.firstChild.textContent = isPromise ? "Date the promise was made" : "Date, if known";
+          const isPosition = kind.value === "position";
+          const before = earlier.value || String(f.earlier || "");
+          earlier.replaceChildren(el("option", "None. Show this statement on its own", { value: "" }),
+            ...approvedPositions.filter((p) => p.official === id && p.id !== f.id).map((p) => el("option", `${p.date}: ${p.claim}`, { value: p.id })));
+          earlier.value = before;
+          if (earlier.selectedIndex < 0) earlier.value = "";
+          about.hidden = isPromise || isPosition;
+          rating.hidden = !isPosition && (!isPromise || f.status !== "approved");
+          rated.hidden = !isPromise;
+          compared.hidden = !isPosition;
+          legend.textContent = isPromise ? "Was the promise kept?" : "Did the position change?";
+          needs.textContent = isPromise
+            ? "A rating needs approved evidence, a second reviewer with a different political viewpoint and a request to the office for its response."
+            : "Leave this empty unless the two statements are about the same question. A comparison needs both statements approved, a second reviewer with a different political viewpoint and a request to the office for its explanation.";
+          dated.firstChild.textContent = isPromise ? "Date the promise was made" : isPosition ? "Date the statement was made" : "Date, if known";
         }
         kind.addEventListener("change", adapt);
-        who.addEventListener("change", () => { promise.replaceChildren(); f = { ...f, promise: null }; adapt(); });
+        who.addEventListener("change", () => { promise.replaceChildren(); earlier.replaceChildren(); f = { ...f, promise: null, earlier: null }; adapt(); });
         card.addEventListener("promises", adapt);
 
         async function decide(status) {
@@ -148,8 +169,9 @@
             const saved = await send(`/api/findings/${f.id}`, {
               status, official: labels.get(who.value) || "", kind: kind.value, claim: claim.value, date: date.value,
               promise: Number(promise.value) || null, outcome: outcome.value, second_review: second.checked, asked: asked.value, response: response.value,
+              earlier: Number(earlier.value) || null, topic: topic.value,
             });
-            approvedPromises = (await api("/api/approved")).filter((x) => x.kind === "promise");
+            keepApproved(await api("/api/approved"));
             const next = finding(saved);
             cards.set(f.id, next);
             card.replaceWith(next);
@@ -221,7 +243,7 @@
           }
           const runs = await api("/api/runs");
           const approved = await api("/api/approved");
-          approvedPromises = approved.filter((f) => f.kind === "promise");
+          keepApproved(approved);
           selected ||= runs[0]?.id || "approved";
           const item = (id, title, detail) => {
             const button = el("button", "", { type: "button", onclick: () => choose(id) }, el("span", title), el("span", detail, { className: "muted" }));
@@ -254,6 +276,10 @@
       }
       $("promises").addEventListener("click", () => {
         $("question").value = "What specific campaign promises has this official made, in their own words, and what happened with each one?";
+        $("question").focus();
+      });
+      $("positions").addEventListener("click", () => {
+        $("question").value = "On which issues has this official's public position changed or stayed the same over time? Find dated statements in their own words from different years, and any explanation they gave.";
         $("question").focus();
       });
       $("ask").addEventListener("submit", async (event) => {

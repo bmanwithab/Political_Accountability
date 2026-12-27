@@ -242,7 +242,7 @@ function dashboard(p) {
     add(
       "patterns",
       "Voting patterns",
-      `${issueRows(p, vs)}${changedList(p, changed)}<h3>Votes by year</h3>${legend([["Y", "Yea"], ["N", "Nay"], ["O", "Did not vote, present or excused"]])}${years
+      `${issueRows(p, vs)}<h3>Votes by year</h3>${legend([["Y", "Yea"], ["N", "Nay"], ["O", "Did not vote, present or excused"]])}${years
         .slice()
         .reverse()
         .map((y) => {
@@ -259,6 +259,7 @@ function dashboard(p) {
  ${mine[1] ? `<p><b>Compared with you:</b> the same choice on ${mine[0]} of ${plural(mine[1], "vote")} you picked.</p>` : `<p class="muted">Open any vote and choose yea or nay to see how often you match. Your choices stay on this device.</p>`}`,
     );
   }
+  if (vs.length || statementChanges(p).length) add("changes", "Position changes", changesSection(p));
   if (bills.length) {
     state.bills = bills.slice().sort((a, b) => b[3].localeCompare(a[3]));
     const count = (s) => bills.filter((b) => isBill(b) && billStage(b) === s).length;
@@ -341,7 +342,7 @@ function dashboard(p) {
   add("background", "Background and contact", background(p, prior, later, vs));
 
   return `<section class="banner"><div class="wrap"><div class="crumb">${pageLink("people", "All officials", {}, "")}</div><div class="identity">${photo(p, true)}<div><h1>${esc(p.n)}</h1><p class="office">${esc(seat(p))}</p><p>${esc(p.p || "Party not listed")}${status(p) ? ` · ${esc(status(p))}` : ""}</p></div></div>
- <div class="tools">${btn(saved ? "Saved" : "Save", `toggle('${id}','star')`, saved ? "active" : "", `aria-pressed="${saved}"`)}${vs.length && officeOrder.indexOf(p.b) < 4 ? pageLink("compare", "Compare", { id }, "button") : ""}${btn("Share", "share(this)")}${p.u ? link(p.u, "Official website") : ""}</div></div></section>
+ <div class="tools">${btn(saved ? "Saved" : "Save", `toggle('${id}','star')`, saved ? "active" : "", `aria-pressed="${saved}"`)}${vs.length && officeOrder.indexOf(p.b) < 4 ? pageLink("compare", "Compare", { id }, "button") : ""}${pageLink("check", "Check a claim", { id }, "button")}${btn("Share", "share(this)")}${p.u ? link(p.u, "Official website") : ""}</div></div></section>
  ${later ? `<div class="wrap">${note(`Now ${esc(seat(later))}. ${pageLink("official", "Open the current dashboard", { id: later.id })}`)}</div>` : ""}
  ${p.next ? `<div class="wrap">${note(`${esc(P[p.next].n)} now holds this office. ${pageLink("official", "Open the current dashboard", { id: p.next })}`)}</div>` : ""}
  ${p.s === "Suspended" ? `<div class="wrap">${note("Our source lists this official as suspended from office. Check the official website for their current status.")}</div>` : ""}
@@ -380,6 +381,7 @@ function background(p, prior, later, vs) {
 function startDashboard() {
   const p = P[scope];
   if ($("theirvotes")) drawVotes(6);
+  if ($("changeset")) drawChanges($("changeset").firstElementChild.dataset.k, 3);
   if ($("billset")) drawBills($("billset").firstElementChild.dataset.k, 5);
   const seen = new IntersectionObserver(
     (list) => {

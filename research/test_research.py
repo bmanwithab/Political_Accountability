@@ -307,6 +307,45 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(decide(promise, "new")[0], 200)
         self.assertEqual(self.public(), before)
 
+    def test_position_changes_need_both_statements_and_a_review(self):
+        FakeOllama.failures = []
+        save = {"url": PAGE_URL, "quote": QUOTE, "kind": "position"}
+        FakeOllama.script = [
+            [("open_page", {"url": PAGE_URL}),
+             ("save_finding", {**save, "claim": "No date given."}),
+             ("save_finding", {**save, "claim": "Supported the bill.", "date": "2020-05-01"}),
+             ("save_finding", {**save, "claim": "Opposed the bill.", "date": "2024-05-01"})],
+            "Done.",
+        ]
+        run_id = self.call("/api/runs", {"question": "Did the position change?", "official": "C001103"})[1]["id"]
+        early, late = self.finish(run_id)["findings"]
+        before = self.public()
+
+        def decide(finding, status="approved", **changes):
+            return self.call(f"/api/findings/{finding['id']}", {**finding, "status": status, **changes})[0]
+
+        link = {"earlier": early["id"], "topic": "The bill", "second_review": True, "asked": "2026-12-01", "response": "The bill changed."}
+        self.assertEqual(decide(late, **link), 400)  # the earlier statement is not approved
+        self.assertEqual(decide(early), 200)
+        for name, bad in {"topic": "", "second_review": False, "asked": "", "date": "2020-05-01", "official": "O000174"}.items():
+            self.assertEqual(decide(late, **{**link, name: bad}), 400, name)
+        self.assertEqual(decide(late, **link), 200)
+        [shown] = [f for f in self.public() if f["id"] in (early["id"], late["id"])]
+        self.assertEqual((shown["topic"], shown["response"], shown["earlier"]["claim"]), ("The bill", "The bill changed.", "Supported the bill."))
+        self.assertEqual(decide(early, "new"), 400)  # still compared
+        self.assertEqual(decide(early, date="2025-01-01"), 400)
+        self.assertEqual(decide(early, kind="fact"), 400)
+        self.assertEqual(decide(late), 200)  # unlinked, so both show on their own
+        self.assertEqual(sum(f["id"] in (early["id"], late["id"]) for f in self.public()), 2)
+        self.assertEqual((decide(late, "new"), decide(early, "new")), (200, 200))
+        self.assertEqual(self.public(), before)
+
+    def test_old_database_gains_the_position_columns(self):
+        server.query("alter table findings drop column earlier")
+        server.query("alter table findings drop column topic")
+        server.prepare()
+        self.assertEqual(server.query("select earlier, topic from findings where id=0"), [])
+
     def test_restart(self):
         sql = "insert into runs (question, model, status, created) values ('q', 'm', ?, 'now') returning id"
         running = server.query(sql, "running")[0]["id"]
