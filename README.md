@@ -1,0 +1,62 @@
+# Georgia Record · v0.1.0 beta
+
+Search Georgia offices, compare recorded votes and examine financial and local records. This independent static app includes an offline snapshot dated December 27, 2026. No account, API key, ads, analytics, external fonts or server database. External citations and GitHub correction drafts open only when selected.
+
+## Open the app
+
+Open index.html in a recent Chromium, Safari or Firefox browser with the part files alongside it. For local HTTP use, run the following from this folder and open [the dashboard](http://localhost:8000/).
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+For static hosting copy index.html, style.css, app.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use My record to clear them.
+
+Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open two officials from the same chamber and choose Add to comparison. Open a roll call to record your own position. Click Sources to audit the datasets.
+
+## What the snapshot covers
+
+| Area | Included | Boundary |
+|---|---|---|
+| State votes | 6,913 roll calls | Five regular biennia from 2017 and the 2026 special session. VoteGA passage data, not every procedural action |
+| Congress | 9,093 roll calls | Georgia delegation, 2017–December 21, 2026 |
+| Directory | 971 listings including historical offices and local seats, 291 portraits | Includes 264 state and federal roster listings. Local directory is partial. Entries are not unique persons |
+| Legislation | 5,480 Georgia bills and resolutions | 2025–26 regular session. Appropriations search links to spending records |
+| Finance | 659 Georgia federal candidate summaries and 3,476 transaction rows | FEC cycles 2018–26. Partial stock coverage for five filers. Richard McCormick retrieval failed upstream |
+| Local | 1,703 keyword matches and 180 school districts | Selected published meetings. Troup school board, county commission and Hogansville council listings supplement VoteGA |
+| Other | 3,908 executive orders and 275 contests | 2020–26 orders, 2026 general and runoff results |
+
+Counts reflect the available sources, which have different cutoffs. Missing records do not imply a zero, absence or wrongdoing. ZIPs use 2023 plans and can span districts. Profile party and seat use the latest available listing, while motion details use the session roster. The homepage highlights the governor and two US Senate seats by office. Listings are alphabetized by displayed name. All parties use the same filters, calculations and visual treatment.
+
+A Georgia roll covering multiple bills counts once per source roll ID and session. Historical congressional codes 1 and 6 mean yea and nay. Code 0 is excluded. Other statuses remain separate. Both comparison denominators require shared binary choices. Recognized speaker elections are excluded. Motion hints are simple reading aids based on wording. Read the document version and motion before interpreting a decision.
+
+This beta does not verify residency or collect public votes. It has no representative district poll, automated misconduct or conflict judgment, promise grade, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign disclosures, lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
+
+## Source and reuse notes
+
+[VoteGA.org open data](https://www.votega.org/open-data) is credited under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The adapted data compilation is shared under the same terms. Changes include filtering, joining, normalizing names and vote codes, grouping roll calls, resizing portraits and compressing data. Original source links appear in the Sources section, office profiles, meeting records and individual votes. Upstream records include Georgia General Assembly, Georgia Secretary of State, the Governor, local agencies, Congress.gov, the House Clerk, Senate and Kadoa. ZIP sources include the Georgia reapportionment office, Census blocks, HUD–USPS and USPS. Original third-party materials including photos retain their respective rights. Attribution does not imply endorsement.
+
+Lewis, Jeffrey B., Keith Poole, Howard Rosenthal, Adam Boche, Aaron Rudkin, and Luke Sonnet (2026). [Voteview: Congressional Roll-Call Votes Database](https://voteview.com/). Historical members, votes and roll calls for Congresses 115–118. [Code definitions](https://voteview.com/articles/data_help_votes).
+
+[FEC all candidates](https://www.fec.gov/campaign-finance-data/all-candidates-file-description/) supplies summary totals. [Congress legislators](https://unitedstates.github.io/congress-legislators/) supplies explicit FEC identifiers. No fuzzy donor matches. Source URLs can change. The snapshot in this commit is the reference for these counts.
+
+## Development and checks
+
+Python 3.11+ and curl are used to rebuild. The app itself has no install step.
+
+```sh
+python tools/check.py
+python -m pip install pillow playwright
+python -m playwright install chromium
+python tools/test_ui.py
+```
+
+Set CHROME to a local Chromium executable if desired. Tests check source joins, snapshot counts, mobile overflow, routes, a specific bill, ZIP search, comparison and personal selections.
+
+Refresh in a separate checkout. The import targets these specific sessions. Network sources can change or advance to a different session. Review source dates and terms, run checks and update scope text and regression counts before publishing any refresh. The fetcher skips cached files. Use a fresh raw folder for new inputs.
+
+```sh
+python tools/fetch.py
+(cd raw && python ../tools/build.py ..)
+python tools/check.py
+```

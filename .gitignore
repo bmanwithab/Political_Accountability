@@ -1,1 +1,5 @@
-raw/\n__pycache__/\n.env\n.venv/\n*.tmp\n
+raw/
+__pycache__/
+.env
+.venv/
+*.tmp

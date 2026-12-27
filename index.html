@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#103f39" />
+    <title>Georgia Record · Public accountability</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a href="#home" class="logo"
+          ><svg width="38" height="39" viewBox="0 0 40 40" aria-hidden="true">
+            <rect width="40" height="40" rx="10" fill="#10473f" />
+            <path
+              fill="#ffd185"
+              d="M6 15L20 6l14 9zm2 15h24v3H8zM10 18h4v10h-4zm8 0h4v10h-4zm8 0h4v10h-4z"
+            /></svg
+          >Georgia Record<small>BETA</small></a
+        ><select
+          aria-label="All sections"
+          id="menu"
+          onchange="if (this.value) go(this.value);"
+        ></select
+        ><button id="saved" onclick="go('my')">☆ My record</button>
+      </div>
+      <nav class="wrap" id="nav"></nav>
+    </header>
+    <main class="wrap" id="main">
+      <div class="panel">
+        <h2>Opening Georgia’s records…</h2>
+        <progress></progress>
+      </div>
+    </main>
+    <footer class="wrap">
+      Independent public data project · Snapshot December 27, 2026 ·
+      <a href="#sources">Sources &amp; limitations</a><br />Adapted from
+      <a href="https://www.votega.org/open-data">VoteGA.org</a> under
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a
+      >, UCLA Voteview, the FEC and public offices. No government affiliation.
+    </footer>
+    <dialog id="detail">
+      <div class="bar">
+        <button id="back" onclick="prev()">← Back</button
+        ><button onclick="detail.close()">Close ×</button>
+      </div>
+      <section id="inside"></section>
+    </dialog>
+    <script>
+      const chunks = [];
+    </script>
+    <script src="part0.js"></script>
+    <script src="part1.js"></script>
+    <script src="part2.js"></script>
+    <script src="part3.js"></script>
+    <script src="part4.js"></script>
+    <script src="part5.js"></script>
+    <script src="part6.js"></script>
+    <script src="part7.js"></script>
+    <script src="part8.js"></script>
+    <script src="part9.js"></script>
+    <script src="part10.js"></script>
+    <script src="part11.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
