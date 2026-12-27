@@ -8,7 +8,7 @@ with sync_playwright() as w:
     p.on("pageerror", lambda e: errs.append(str(e)))
     p.on("console", lambda m: print(m.text[:200]) if m.type == "error" else None)
     p.goto(
-        "file://" + os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "index.html")
+        os.getenv("TEST_URL") or "file://" + os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "index.html")
     )
     p.wait_for_timeout(1200)
     print(p.locator("body").inner_text()[:340])

@@ -77,3 +77,9 @@ python tools/check.py
 ### Release 0.1.1
 
 Office history shows the session, chamber, district where applicable, party, vote breakdown, named sources and buttons for viewing each year. Photo credits are plain text. Source files remain documented in the import tools. Reader-facing links open profiles and public records.
+
+## Deployment cache checks
+
+The Docker build runs deploy/package.sh and assigns each CSS and JavaScript file a URL derived from its contents. The HTML response uses no-store. Unchanged assets keep their URLs. Keep Cloudflare configured to respect origin headers for the homepage and index.html. The footer build ID identifies the packaged web content, so documentation-only commits keep the same ID.
+
+Run `python tools/test_package.py` on Linux to verify cache invalidation. Run `TEST_URL=http://127.0.0.1:8080/ python tools/test_ui.py` against a local container to exercise the deployed layout. Compare the footer build ID with the packaging log if a deployment looks stale.

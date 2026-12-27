@@ -1,4 +1,10 @@
+FROM nginx:stable-alpine AS package
+WORKDIR /src
+COPY deploy/package.sh index.html app.js dashboard.js unity.js communities.js style.css part*.js ./
+RUN sh package.sh /site
+
 FROM nginx:stable-alpine
-COPY index.html app.js dashboard.js unity.js communities.js style.css part*.js /usr/share/nginx/html/
+COPY deploy/site.conf /etc/nginx/conf.d/default.conf
+COPY --from=package /site/ /usr/share/nginx/html/
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=4s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
