@@ -44,6 +44,7 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | tools/communities.py | Census Reporter import for ACS table B02001 |
 | tools/check.py and tools/test_ui.py | Snapshot invariants and Playwright browser regression checks |
 | tools/bundle.py | Optional offline single-file export |
+| .github/workflows/ci.yml and tools/test_containers.sh | Checks that run on every pull request and on main, including all four Docker images |
 | Dockerfile and .dockerignore | Production static files and container health check |
 
 Keep stable IDs and hash routes working across refreshes. A local seat index may change if the upstream roster reorders. Check those mappings before replacing data. If adding a runtime file, include it in the HTML, Docker copy list and offline export. Verify the exported HTML without the source directory.
@@ -76,7 +77,7 @@ Use Python 3.11+ and curl for data work. Example commands for a POSIX shell foll
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install pillow playwright
+python -m pip install -r tools/requirements.txt
 python -m playwright install chromium
 python tools/check.py
 python tools/test_ui.py
@@ -128,7 +129,7 @@ Open [the container dashboard](http://127.0.0.1:8080/#official?id=O000174). Chec
 
 This is a backlog. Work on the requested item and keep unrelated changes separate.
 
-1. **Reliable releases.** Test a clean rebuild, stabilize local seat IDs, and add CI checks for the snapshot, scoring, browser UI, offline export and Docker image.
+1. **Reliable releases.** Test a clean rebuild and stabilize local seat IDs.
 2. **Data freshness.** Add per-source timestamps, import validation, failure reporting, versioned snapshots and rollback. Review source changes before enabling a scheduled refresh.
 3. **Local coverage.** Expand Hogansville, Troup and Coweta council, commission and school board records. Track named motions, contracts, zoning and actual expenditures with page citations. Show exactly which meetings and jurisdictions are covered.
 4. **Accountability evidence.** Expand state campaign finance, lobbying, disclosures and promise tracking. Preserve dated statements, subsequent actions, source conflicts and a public correction history. Review any new score with the owner before changing the public formula.
