@@ -46,11 +46,11 @@ create table if not exists findings (
   -- Suggested by the research, then settled by the reviewer.
   official text not null, kind text not null, claim text not null, date text not null,
   promise integer references findings(id),
-  -- Set only by the reviewer.
+  -- Set only by the reviewer. The last two are a position that differs from an earlier one, and the
+  -- issue both are about. Keep comments away from them, or older SQLite can't drop the columns.
   name text not null default '', status text not null default 'new', approved text not null default '',
   outcome text not null default '', second_review integer not null default 0,
   asked text not null default '', response text not null default '',
-  -- A position that differs from an earlier one, and the issue both are about.
   earlier integer references findings(id), topic text not null default ''
 );
 create index if not exists findings_run on findings(run);
@@ -73,10 +73,11 @@ def prepare():
     db = sqlite3.connect(DATA / "research.db")
     db.executescript(SCHEMA)
     # A database made before positions were added lacks these two.
-    if "earlier" not in {column[1] for column in db.execute("pragma table_info(findings)")}:
-        db.execute("alter table findings add column earlier integer references findings(id)")
-        db.execute("alter table findings add column topic text not null default ''")
-        db.commit()
+    have = {column[1] for column in db.execute("pragma table_info(findings)")}
+    for column, kind in {"earlier": "integer references findings(id)", "topic": "text not null default ''"}.items():
+        if column not in have:
+            db.execute(f"alter table findings add column {column} {kind}")
+    db.commit()
     db.close()
     query("update runs set status='failed', note='The service restarted during this run.' where status='running'")
     for run in query("select id from runs where status='waiting' order by id"):
