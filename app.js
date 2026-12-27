@@ -10,6 +10,7 @@ const pages = {
   my: "Saved officials and votes",
   votes: "Votes",
   unity: "Common ground and divides",
+  voice: "Your voice",
   bills: "Georgia bills",
   budget: "State budget bills",
   orders: "Executive orders",
@@ -31,7 +32,7 @@ const pages = {
 // Seven top-level sections. Related pages appear as tabs under the heading.
 const sections = [
   ["Officials", ["people", "check", "changes", "compare", "my"]],
-  ["Votes", ["votes", "unity"]],
+  ["Votes", ["votes", "unity", "voice"]],
   ["Bills", ["bills", "budget", "orders"]],
   ["Money", ["money", "trades", "ethics"]],
   ["Elections", ["elections"]],
@@ -44,6 +45,7 @@ const shortNames = {
   my: "Saved",
   votes: "All votes",
   unity: "Common ground",
+  voice: "Your voice",
   bills: "Bills",
   budget: "Budget bills",
   orders: "Executive orders",
@@ -525,6 +527,7 @@ function home() {
  <form class="finder" role="search"></form><p class="try">Try ${pageLink("people", "30303", { q: "30303" }, "")} or ${pageLink("people", "31401", { q: "31401" }, "")}</p></div>${art}</div></section>
  <div class="wrap">
  ${saved.length ? `<section><div class="head"><h2>Your saved officials</h2>${pageLink("my", "Manage saved")}</div>${grid(saved)}</section>` : ""}
+ ${voiceHome()}
  <section><div class="head"><h2>Latest final votes</h2>${pageLink("votes", "Search all votes")}</div><p class="lead">The newest decision on a bill or resolution in each chamber. Bars show how Georgia’s members split.</p><div class="votes">${latest.map((v) => voteRow(v)).join("")}</div></section>
  <section><div class="head"><h2>Do the parties agree?</h2>${pageLink("unity", "Explore the votes")}</div><p class="lead">How often most voting Georgia Democrats and most voting Georgia Republicans took the same side since 2017.</p><div id="agree"><p class="muted" role="status">Counting votes…</p></div></section>
  <section><div class="head"><h2>Statewide offices and U.S. Senate</h2>${pageLink("people", "All current officials")}</div>${grid(["ga-governor", "ga-lt-governor", ...all.filter((p) => p.b === "US Senate" && current(p)).map((p) => p.id), "ga-secretary-of-state", "ga-attorney-general"].map(holder))}</section>
@@ -951,7 +954,7 @@ function motion(v) {
  <p class="result"><b>${esc(outcome(v))}</b> ${esc(v.a)} yea, ${esc(v.z)} nay <span class="muted">in the full chamber</span></p>
  <div class="note"><b>${esc(g[1])}.</b> ${g[2]}${v.docs.length > 1 ? " This one vote covered all the measures listed below." : ""}<div class="muted">Official motion: ${esc(v.q || "not recorded")}</div></div>
  ${v.k === "2025-2026" && v.docs.length === 1 && billInfo(billOf(v))[3] ? `<h3>What the bill would do</h3>${explain(billOf(v))}` : ""}
- ${canVote(v) ? `<h3>How Georgia’s members split</h3>${partySplit(v)}${yourVote(v)}` : note("The source may code named choices as yea or nay. Check the official record for the candidates.")}
+ ${canVote(v) ? `<h3>How Georgia’s members split</h3>${partySplit(v)}${yourVote(v)}${voiceBlock(v)}` : note("The source may code named choices as yea or nay. Check the official record for the candidates.")}
  <h3>${v.docs.length > 1 ? "Measures in this vote" : "Documents"}</h3><div class="docs">${v.docs.map(([a, b, u]) => `<div>${esc([a, b].filter(Boolean).join(": ") || v.q)} ${link(u, "Read it")}</div>`).join("")}</div>
  <p>${link(v.u, "Official roll call")}</p>${cite(voteSource(v.k))}
  <h3>Georgia members (${rows.length})</h3><div class="filters"><label class="field grow"><span>Name</span><input id="mq" type="search" oninput="filterMembers()"></label>${pick("mv", "Vote", [["", "Any"], ...new Set(rows.map((p) => names[v.v[p.id]]))], "", "filterMembers()")}</div>
@@ -1063,6 +1066,7 @@ const portals = {
 };
 const special = {
   unity: unityPage,
+  voice: voicePage,
   community: communityPage,
   compare,
   more: () =>
@@ -1099,6 +1103,7 @@ const special = {
  <h3>Plain-English summaries</h3><p>AI wrote the summaries of ${num(Object.values(R.bills).filter((b) => b[4]).length)} Georgia measures that had close final votes, using only the official title and abstract. They are labeled. Other bills show the official summary, which our source cuts at 500 characters.</p>
  <h3>Promises and reviewed findings</h3><p>AI helps search for sources. Software checks that each quote is on the page it names. A person then checks the source before anything appears here, and we label these entries. Officials are researched one at a time, so having no entries says nothing about an official. ${pageLink("claims", "How promises are rated")}</p>
  <h3>Common ground</h3><p>Most voting Democrats and most voting Republicans from Georgia chose the same side. Opposite sides means their majorities differed. ${pageLink("unity", "Full method")}</p>
+ ${voiceMethod()}
  <h2>What is included</h2>
  <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills, sponsors and vetoes cover the 2025–26 regular session only.</p>
  <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>

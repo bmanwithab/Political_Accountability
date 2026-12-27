@@ -260,6 +260,7 @@ function dashboard(p) {
     );
   }
   if (vs.length || statementChanges(p).length) add("changes", "Position changes", changesSection(p));
+  if (voice.open && canRate(p)) add("voice", "What constituents say", voiceSection(p));
   if (bills.length) {
     state.bills = bills.slice().sort((a, b) => b[3].localeCompare(a[3]));
     const count = (s) => bills.filter((b) => isBill(b) && billStage(b) === s).length;

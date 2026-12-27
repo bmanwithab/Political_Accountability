@@ -82,7 +82,7 @@ with sync_playwright() as w:
         assert ev("D.votes.every(v => Object.keys(v.v).every(id => P[id].h.some(h => parseInt(h[0]) === sessionStart(v) && h[1] === v.b)))")
 
         # Every single dashboard renders with the same section order and no template leaks.
-        bad = ev("""() => { const order = ['score','votes','patterns','changes','bills','orders','local','money','election','background'], bad = [];
+        bad = ev("""() => { const order = ['score','votes','patterns','changes','voice','bills','orders','local','money','election','background'], bad = [];
           for (const p of all) { state = {}; const html = dashboard(p).replace(/data:image[^"]+/g, ''),
             keys = [...html.matchAll(/id="s-(\\w+)"/g)].map(m => order.indexOf(m[1]));
             if (keys.some((k, i) => k < 0 || (i && k <= keys[i - 1]))) bad.push(p.id + ' order');
@@ -130,7 +130,7 @@ with sync_playwright() as w:
         assert ev("Math.abs(document.querySelector('#s-money').getBoundingClientRect().top) < 220")
 
         # Scorecard jumps, issue filter, Congress bills, vetoes and AI summaries.
-        assert p.locator("#s-score dt").count() == 12 and p.locator("#s-bills .row").count() == 24
+        assert p.locator("#s-score dt").count() == 13 and p.locator("#s-bills .row").count() == 24
         p.locator("#s-patterns .issue").first.click()
         assert ev("state.lens === 'final' && !!val('vi')") and p.locator("#theirvotes .vote").count()
         p.select_option("#vi", "")
