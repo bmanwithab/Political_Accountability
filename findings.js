@@ -85,9 +85,12 @@ function promiseRow(p) {
   ];
 }
 
+// An outage must not read as "none published".
+const notLoaded = (what) => ["Not available", `${what} could not be loaded just now. Try again in a minute.`, "", true];
 // Counted by stage, so an allegation never reads as a ruling.
 function matterRow(p) {
   const list = mattersOf(p);
+  if (findingsFailed) return notLoaded("Reviewed ethics and legal matters");
   if (!list.length) return null;
   return [
     `${num(list.length)} <small>${list.length === 1 ? "matter" : "matters"} reviewed</small>`,
@@ -98,6 +101,7 @@ function matterRow(p) {
 // Always the poll with the latest interviews, whatever it says.
 function pollRow(p) {
   const [f] = pollsOf(p).sort((a, b) => b.date.localeCompare(a.date) || a.id - b.id);
+  if (findingsFailed) return notLoaded("Reviewed polls");
   if (!f) return null;
   return [
     pollResult(f),

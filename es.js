@@ -1576,6 +1576,8 @@ spanish({
   "Reviewed so far": "Revisado hasta ahora",
   "What officials said they would do, in their own dated words, next to evidence of what happened.": "Lo que los funcionarios dijeron que harían, en sus propias palabras y con fecha, junto a pruebas de lo que pasó.",
   "Reviewed promises could not be loaded just now. Try again in a minute.": "No se pudieron cargar las promesas revisadas. Intente de nuevo en un minuto.",
+  "Reviewed ethics and legal matters could not be loaded just now. Try again in a minute.": "No se pudieron cargar los asuntos éticos y legales revisados. Intente de nuevo en un minuto.",
+  "Reviewed polls could not be loaded just now. Try again in a minute.": "No se pudieron cargar las encuestas revisadas. Intente de nuevo en un minuto.",
   "Officials are researched one at a time, so a missing name says nothing about them. Listed by name.": "Investigamos a los funcionarios uno por uno, así que la ausencia de un nombre no dice nada sobre esa persona. Lista por nombre.",
   "How a promise is rated": "Cómo se evalúa una promesa",
   "How promises are rated": "Cómo se evalúan las promesas",

@@ -88,7 +88,7 @@ with sync_playwright() as w:
           const score = dashboard(P.M001208);
           const report = readDashboard(P.M001208);
           findingsFailed = original;
-          return score.includes('Reviewed promises could not be loaded') && !score.includes('not published any')
+          return ['promises', 'ethics and legal matters', 'polls'].every((x) => score.includes(`Reviewed ${x} could not be loaded`)) && !score.includes('not published any')
             && JSON.stringify(report).includes('Reviewed promises could not be loaded')
         }""")
 
@@ -359,7 +359,8 @@ with sync_playwright() as w:
         for who in ("O000174", "C001103", "ga-governor", "835", "l5"):
             go("#report?id=" + who)
             p.wait_for_function("id => document.querySelector('#card').dataset.ready === id", arg=who)
-            assert ev("document.querySelector('.sheet').scrollHeight <= document.querySelector('.sheet').clientHeight + 1"), who
+            tall = ev("(() => { const s = document.querySelector('.sheet'); return [s.scrollHeight - s.clientHeight, s.style.zoom, s.className] })()")
+            assert tall[0] <= 1, (who, tall)
             assert "Agreement with your votes" not in text(".sheet")
             assert p.locator(".sheet dt").count() == p.evaluate("id => (dashboard(P[id]).match(/<dt>/g) || []).length - 1", who)
             assert p.pdf(prefer_css_page_size=True).count(b"/Type /Page\n") == 1, who
@@ -378,6 +379,15 @@ with sync_playwright() as w:
                 const s = document.querySelector('.sheet'); if (s.scrollHeight > s.clientHeight + 1) bad.push(p.id) }
               return bad }""")
             assert not over, over[:10]
+        # A device with much wider type still gets one page, on a phone and in print.
+        ev("setLanguage(false)")
+        p.add_style_tag(content=".sheet { letter-spacing: 0.09em }")
+        for width in (390, 1280):
+            p.set_viewport_size({"width": width, "height": 900})
+            for who in ("O000174", "C001103", "835"):
+                tall = p.evaluate("""id => { scope = id; $('page').innerHTML = reportPage(); fitReport();
+                  const s = document.querySelector('.sheet'); return s.scrollHeight - s.clientHeight }""", who)
+                assert tall <= 1, (who, width, tall)
 
         # Spanish: text, labels and search change, official titles stay, and English comes back whole.
         ev("setLanguage(false)")
