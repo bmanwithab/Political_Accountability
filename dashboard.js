@@ -144,6 +144,7 @@ function dashboard(p) {
     changed = changedVotes(p),
     money = D.money.filter((x) => x[8] === id).sort((a, b) => b[0] - a[0] || b[4] - a[4]),
     trades = D.trades.filter((x) => x[1] === id),
+    reports = stateMoneyFor(p),
     races = contestsFor(p),
     orders = p.b === "Statewide" && p.d === "Governor" ? D.orders.filter((o) => words(o[1]).includes(words(lastName(p)))) : [],
     meetings = local ? D.meet.filter((x) => x[1] === placeOf(p) || "City of " + placeOf(p) === x[1]).sort((a, b) => b[0].localeCompare(a[0])) : [],
@@ -209,6 +210,7 @@ function dashboard(p) {
           : `${usdShort(money[0][5])} spent, reports through ${fecDay(money[0][7])}`,
       ),
     );
+  else if (reports.length) facts.push(fact("Georgia campaign reports",num(reports.length), "See amounts by committee below."));
   else if (p.c.length && facts.length < 4)
     facts.push(fact("Committees", num(p.c.length), esc(p.c.slice(0, 2).join(", ")) + (p.c.length > 2 ? " and more" : "")));
   if (local) {
@@ -307,18 +309,19 @@ function dashboard(p) {
     add(
       "local",
       "Local records",
-      `${placeOf(p) === "Hogansville" ? `<h3>Selected council decisions</h3><div class="rows">${councilDecisions.slice(0, 5).map(councilRow).join("")}</div>${pageLink("community", "All council decisions and the city budget", {}, "more")}` : ""}
- <h3>Meetings that mention tracked topics</h3>${meetings.length ? `<p class="muted">Data centers, license plate readers, land use and local taxes. These are the whole body’s meetings, not this person’s votes.</p><div class="rows">${meetings.slice(0, 5).map(meetRow).join("")}</div>${pageLink("local", `All ${num(meetings.length)} records`, { q: placeOf(p) }, "more")}` : note("No meetings from this place are indexed yet.")}`,
+      `${placeOf(p) === "Hogansville" ? `<h3>Selected council decisions</h3><div class="rows">${councilDecisions.slice(0, 5).map(councilRow).join("")}</div>${pageLink("community", "All council decisions and the city budget", {place:"16000US1339244"}, "more")}` : ""}
+ ${censusFor(p) ? pageLink("community","Local budget and decisions",{place:censusFor(p)[0]},"more") : ""}
+ <h3>Meetings that mention tracked topics</h3>${meetings.length ? `<p class="muted">Data centers, license plate readers, land use and local taxes. These are the whole body’s meetings, not this person’s votes.</p><div class="rows">${meetings.slice(0, 5).map(meetRow).join("")}</div>${pageLink("local", `All ${num(meetings.length)} records`, censusFor(p) ? {place:censusFor(p)[0]} : {q:placeOf(p)}, "more")}` : note("No meetings from this place are indexed yet.")}`,
     );
   add(
     "money",
     "Money",
-    `<h3>Campaign money</h3>${
+    `<h3>Campaign money</h3>${reports.length ? stateCaveat()+reports.map(f=>stateLine(f,true)).join("")+cite("Georgia Ethics Commission via VoteGA") : ""}${
       money.length
         ? `<p>Totals reported to the FEC, then the committees behind them. Names of individual donors are in the FEC report.</p><div class="rows">${money.slice(0, 3).map(moneyRow).join("")}</div>${money.length > 3 ? `<details><summary>Earlier cycles (${money.length - 3})</summary><div class="rows">${money.slice(3).map(moneyRow).join("")}</div></details>` : ""}${new Set(money.map((x) => x[0])).size < money.length ? `<p class="muted">Campaign records in the same cycle are shown separately because money moved between them would be counted twice.</p>` : ""}${givers(p)}${cite("Federal Election Commission")}`
-        : fed
+        : reports.length ? "" : fed
           ? `<p>We couldn’t match this person to a federal campaign record by ID, so we don’t show totals.</p><div class="links">${pageLink("money", "Search candidates named " + lastName(p), { q: lastName(p) })}</div>`
-          : `<p>Georgia keeps state and local campaign reports in its own database. They are not in this snapshot.</p><div class="links">${link("https://media.ethics.ga.gov/Search/Campaign/Campaign_ByName.aspx", "Search Georgia campaign reports")}</div>`
+          : `<p>No Georgia campaign report matched to this official in the selected filings.</p>${pageLink("statefinance","Search Georgia campaign reports",{q:lastName(p)})}`
     }
  ${
    fed
@@ -349,7 +352,7 @@ function dashboard(p) {
  ${p.next ? `<div class="wrap">${note(`${profile(p.next)} now holds this office. ${pageLink("official", "Open the current dashboard", { id: p.next })}`)}</div>` : ""}
  ${p.s === "Suspended" ? `<div class="wrap">${note("Our source lists this official as suspended from office. Check the official website for their current status.")}</div>` : ""}
  <div class="wrap"><section class="glance" aria-label="At a glance">${facts.length ? `<div class="factsheet">${facts.slice(0, 4).join("")}</div>` : note("This snapshot has no votes, bills or campaign totals for this office. The links below lead to the official records.")}
- ${vs.length ? `<details><summary>How these numbers work</summary><p><b>Overall participation score</b> is yea and nay votes divided by all eligible votes (yea, nay, present and not voting), out of 100. Excused, missing, paired and announced votes and speaker elections are left out${m.excused ? `, including ${plural(m.excused, "excused vote")} here` : ""}. It measures voting activity only. We don’t blend in promises, money or issues, because any weighting would favor someone’s politics.</p><p><b>Voted with most of the other party</b> counts votes that matched the majority of the other party’s voting Georgia members in the same chamber. Many votes are routine and draw broad support from everyone.</p><p><b>Typical member</b> is the median among current members of the chamber with at least 100 eligible votes. Members served for different periods.</p>${pageLink("sources", "Sources and limits")}</details>` : ""}${p.terms && !vs.length ? `<details class="tenure"><summary>Statewide service</summary>${termList(p)}</details>` : ""}${related(p)}</section></div>
+ ${vs.length ? `<details><summary>How these numbers work</summary><p><b>Overall participation score</b> is yea and nay votes divided by all eligible votes (yea, nay, present and not voting), out of 100. Excused, missing, paired and announced votes and speaker elections are left out${m.excused ? `, including ${plural(m.excused, "excused vote")} here` : ""}. It measures voting activity only. We don’t blend in promises, money or issues, because any weighting would favor someone’s politics.</p><p><b>Voted with most of the other party</b> counts votes that matched the majority of the other party’s voting Georgia members in the same chamber. Many votes are routine and draw broad support from everyone.</p><p><b>Typical member</b> is the median among current members of the chamber with at least 100 eligible votes. Members served for different periods.</p>${pageLink("sources", "Sources and limits")}</details>` : ""}${p.terms && !vs.length ? `<details class="tenure"><summary>Statewide service</summary>${termList(p)}</details>` : ""}${profileCoverage(p,vs,money,trades,orders)}${related(p)}</section></div>
  <div class="wrap dash"><nav class="side" aria-label="On this page">${parts.map(([k, t], i) => `<button type="button" onclick="jumpTo('${k}')" data-k="${k}" ${i ? "" : 'aria-current="true"'}>${t}</button>`).join("")}</nav><div class="sections">${parts.map(([k, t, html]) => `<section id="s-${k}" data-k="${k}"><h2 tabindex="-1">${t}</h2>${html}</section>`).join("")}</div></div>`;
 }
 const lastName = (p) =>
@@ -378,7 +381,8 @@ function background(p, prior, later, vs) {
   return `<h3>Contact</h3>${phone || address || email ? `<p>${[phone && `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>`, email && `<a href="mailto:${esc(email)}">${esc(email)}</a>`, esc(address)].filter(Boolean).join("<br>")}</p>` : `<p>${p.u ? "Use the official website below." : "No contact details in our sources."}</p>`}
  ${p.formal ? `<p>Listed in official records as ${esc(p.formal)}.</p>` : ""}${p.c.length ? `<h3>Committees</h3><ul class="plain">${p.c.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
  ${p.terms ? `<h3>Statewide service</h3><p class="muted">Years within 2017–2026, including partial terms.</p>${termList(p)}` : ""}
- ${historicalResults.length ? `<h3>Past statewide results</h3>${historicalResults.map((x) => electionLine(p,x)).join("")}` : ""}
+ ${commissionerRecords(p)}
+ ${historicalResults.length ? `<h3>Past election results</h3>${historicalResults.map((x) => electionLine(p,x)).join("")}` : ""}
  ${cards ? `<h3>Offices held since 2017</h3><p class="muted">One entry per legislative session. Service may cover only part of it.</p>${cards}` : ""}
  ${statements[p.id] ? `<h3>Statements on promises</h3><p class="muted">The office’s own claim. It has not been independently checked.</p><div class="rows">${statements[p.id]}</div>` : ""}
  <h3>Sources</h3><div class="links">${link(p.u, "Official website")}${link(p.legislativeURL,"Legislative record")}${p.h.length ? link(p.h[0][1].startsWith("GA") ? "https://www.legis.ga.gov/" : "https://voteview.com/", "Legislative roster") : ""}${p.b.startsWith("US") ? link("https://bioguide.congress.gov/search/bio/" + p.id, "Congressional biography") : ""}${pageLink("sources", "How we count")}${pageLink("fix", "Report a correction")}</div>${credit ? `<p class="muted">Photo: ${esc(credit)}</p>` : ""}`;

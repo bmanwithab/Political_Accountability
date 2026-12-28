@@ -165,3 +165,11 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Run `python ballot/test_ballot.py` after changing ballot/ or ballot.js.
 - In billpages.js, quote supporters and opponents in their exact words from a page you opened, with the same number from each side. If you can only find one side, add neither. Costs come only from official fiscal notes.
 - Georgia bill numbers restart every two years. Always pair a bill number with its session.
+
+## Local and state supplement
+
+- Read the December 28 supplement in [SOURCES.md](SOURCES.md). Run `python tools/evidence.py /path/to/private-cache --download` from the repository root with Python and curl. Omit the download flag to reuse a dated cache. The raw files include donor data. Keep them outside this repository and the web root. Never publish private donor names. Store only the reviewed `evidence-data.js` and the ballot mapping `tools/district_links.json`.
+- Review the source metadata and all joins on refresh. The checks intentionally detect changes to this snapshot. Update the dates, counts and limitations in the interface and tests with reviewed changes. Never assume an officeholder is the same person after a transition. Do not use legacy identifiers in PeachFile or combine committee totals.
+- `evidence.js` adds records before `addArchive()`, with independent state finance, rate and audit views. `local.js` resolves geography and renders local records. Keep every script in index.html and Dockerfile. Use `es.js` for interface labels. Preserve the original text of motions.
+- Scope every local panel by the selected Census geography. Never fill gaps with another city. Use county context only with a clear label. Confirm that switching Hogansville → Newnan → Coweta County → Grantville, using Back, reloading, visiting Meetings and Schools and entering an unknown name cannot leave stale records.
+- Run `python tools/check.py`, `python tools/test_package.py`, `python tools/test_spanish.py`, the browser tests above and `python ballot/test_ballot.py`. Include the packaged live fixture and bundled offline view when checking local navigation and election changes.

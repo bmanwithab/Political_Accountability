@@ -53,6 +53,7 @@ function addArchive() {
     if (!row[8] && id && Object.hasOwn(P, id)) row[8] = id;
   }
   D.elections.push(...archive.elections);
+  D.elections.sort((a,b)=> b[0].localeCompare(a[0]) || Number(districtRace(a))-Number(districtRace(b)));
   for (const x of D.elections) {
     for (const [name] of x[4]) {
       const id = candidateId(x, name);
@@ -61,6 +62,7 @@ function addArchive() {
   }
 }
 const recordedRace = (x) => x[0] < "2026";
+const districtRace = x => recordedRace(x) && /^Georgia (State Senate|House of Representatives)/.test(x[1]);
 const candidateId = (x, n) => x[4].find((c) => c[0] === n)?.[4] || ballotData.past[pastKey(x) + "|" + n]?.id;
 const resultsFor = (p) => p.races || [];
 function electionLine(p, x) {
@@ -150,7 +152,7 @@ function archiveCoverage() {
 function comparisonMoney(p, y) {
   const rows = D.money.filter((x) => x[8] === p.id && (!y || +x[0] === +y + 1)).sort((a, b) => b[0] - a[0]);
   if (rows.length) return rows.map((x) => `<div>${pageLink("money", x[0] + " · " + usd(x[4]), { id: p.id, y: x[0] })}</div>`).join("");
-  return p.b.startsWith("US") ? "No linked reports" : link("https://ethics.ga.gov/records-search-all/", "State filing search");
+  return "No linked reports";
 }
 function comparisonTrades(p, y) {
   const rows = D.trades.filter((x) => x[1] === p.id && (!y || x[0].slice(0, 4) === y || +x[0].slice(0, 4) === +y + 1));

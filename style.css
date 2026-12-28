@@ -2124,3 +2124,42 @@ blockquote {
 .doors .ballot-door a { border: none; padding: 0; }
 .doors .ballot-door .profile { text-decoration: underline; color: var(--pine-2); }
 .sheet .identity h2 .profile { color: inherit; }
+
+/* Public evidence */
+.place-heading {
+  margin-top: 1.5rem;
+  border-left: 4px solid var(--pine-2);
+  background: var(--wash);
+  padding: 1rem 1.25rem;
+}
+.place-heading .kicker { font-size:.85rem; color:var(--soft) }
+.place-heading h2 { margin: .1em 0 0 }
+#placeRecords .field { display:block; max-width:36rem; }
+#placeRecords input { width:100% }
+#townRows .what h3, .funding, .coverage { overflow-wrap:anywhere; }
+.funding { padding:1.1rem 0; border-top:1px solid var(--line) }
+.funding h3, .funding p { margin:.35rem 0 }
+.funding .head { align-items:center; flex-wrap:wrap; margin-bottom:.25rem }
+.funding small { color:var(--soft); display:block }
+.funding .links { margin-top:.8rem; margin-bottom:.4rem }
+.amounts { display:grid; grid-template-columns:repeat(3,1fr); background:var(--wash); border-radius:.5rem; padding:.8rem; gap:.75rem; margin:.6rem 0 }
+.amounts b { display:block; font-variant-numeric:tabular-nums }
+.amounts span { font-size:.86rem; color:var(--soft) }
+.coverage>div { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; border-bottom:1px solid var(--line); padding:.5rem 0; }
+.coverage>div span:last-child { text-align:right; color:var(--soft) }
+.coverage>div b { color:var(--pine) }
+.coverage>.source { display:inline-block; margin-top:.7rem }
+@media (max-width:580px) {
+  .amounts {grid-template-columns:1fr; gap:.25rem}
+  .amounts>div {display:flex;gap:.5rem;justify-content:space-between;align-items:baseline}
+  .coverage>div {display:grid;gap:.05rem}
+  .coverage>div span:last-child {text-align:left}
+}
+
+#placeRecords > section + section { margin-top:1.75rem; }
+#placeRecords > section[tabindex] { scroll-margin-top: 9rem; }
+#placeRecords .links + h3, #placeBody .links + h3 { margin-top:1.2rem; }
+.place-heading .chips { margin:.7rem 0 0; }
+.place-heading .chips button { background:white; }
+.place-heading .chips button:hover { background:var(--wash); }
+#placeBody .kicker { color:var(--soft); margin-bottom:.4rem; }

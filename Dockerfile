@@ -1,7 +1,7 @@
 FROM nginx:stable-alpine AS package
 WORKDIR /src
 COPY deploy/package.sh index.html app.js dashboard.js scorecard.js voice.js alerts.js findings.js changes.js check.js unity.js communities.js records.js live.js now.js billpages.js moneyvotes.js ballot.js ballot-data.js style.css part*.js ./
-COPY archive.js history.js i18n.js es.js report.js ./
+COPY archive.js history.js evidence-data.js evidence.js local.js i18n.js es.js report.js ./
 RUN sh package.sh /site
 # Tells the page that the /s/ addresses below exist.
 RUN sed -i 's|<html lang="en">|<html lang="en" data-share="/s/">|' /site/index.html && grep -q data-share /site/index.html

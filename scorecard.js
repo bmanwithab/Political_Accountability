@@ -62,11 +62,12 @@ function scorecard(p, x) {
   const { vs, m, bills, own, laws, money, trades } = x,
     fed = p.b.startsWith("US"),
     governor = p.b === "Statewide" && p.d === "Governor",
-    noVotes = p.b === "Local" ? "Local roll calls are not in our sources." : "This office does not cast roll-call votes.",
+    noVotes = p.b === "Local" ? "Local motions are separate from legislative participation." : "This office does not cast roll-call votes.",
     spend = vs.filter((v) => isSpending(v) && binary(castBy(p, v))),
     yes = spend.filter((v) => castBy(p, v) === "Y").length,
     changed = x.changed.length,
     mine = agreement(p),
+    statewideReports = stateMoneyFor(p),
     top = money[0],
     giver = topGiver(p),
     papers = live.disclosures?.[p.id],
@@ -98,7 +99,7 @@ function scorecard(p, x) {
     [
       "Money and interests",
       [
-        ["Major financial contributors", ...(top && +top[4] ? [`${Math.round((100 * top[6]) / top[4])}% <small>from individuals</small>`, `Of ${usdShort(top[4])} raised in the ${top[0]} cycle. The rest includes committees, transfers and loans. ${giver ? `Top committee: ${esc(giver[0])}, ${usd(giver[2])}.` : ""}`, giver ? jump("money", "See the top givers") : link(`https://www.fec.gov/data/candidate/${top[1]}/?cycle=${top[0]}`, "FEC report")] : [fed ? "Not available" : "Search official files", fed ? "No campaign report matched to this person by ID." : "Georgia keeps state and local donor reports in its own database.", jump("money", "Where to look"), fed])],
+        ["Major financial contributors", ...(top && +top[4] ? [`${Math.round((100 * top[6]) / top[4])}% <small>from individuals</small>`, `Of ${usdShort(top[4])} raised in the ${top[0]} cycle. The rest includes committees, transfers and loans. ${giver ? `Top committee: ${esc(giver[0])}, ${usd(giver[2])}.` : ""}`, giver ? jump("money", "See the top givers") : link(`https://www.fec.gov/data/candidate/${top[1]}/?cycle=${top[0]}`, "FEC report")] : statewideReports.length ? [plural(statewideReports.length,"state report"), "State filing totals are listed separately by committee and cycle.",jump("money","See the reports")] : [fed ? "Not available" : "Search official files", fed ? "No campaign report matched to this person by ID." : "Georgia keeps state and local donor reports in its own database.", jump("money", "Where to look"), fed])],
         ["Personal financial disclosures", ...(papers ? [plural(papers.length, "filing"), `With the House Clerk since 2017.${trades.length ? ` We also list ${plural(trades.length, "stock trade")}.` : ""}`, jump("money", "Read the filings")] : trades.length ? [plural(trades.length, "stock trade"), "Reported transactions only. Full yearly disclosures are in the official database.", jump("money", "See trades and filings")] : ["Search official files", fed ? "No stock trades in our source, which covers only five members." : "Georgia publishes these in its own database.", jump("money", "Where to look")])],
         ["Conflicts of interest", "Not rated", p.c.length ? `We list ${plural(p.c.length, "committee")}${trades.length ? " beside their reported trades" : ""} so you can check for overlap. Overlap alone proves nothing.` : "Compare filings yourself. We don’t accuse anyone.", jump("money", "What to check")],
         lobby
@@ -192,6 +193,7 @@ function reminder() {
 
 // Public log of data corrections. Add the newest first.
 const corrections = [
+  ["2026-12-28", "Local records", "Changing places used to leave the Hogansville budget and council below other places. The selected Census area now controls every local section."],
   ["2026-12-27", "Public Service Commission District 5", "The commission lists an interim appointment in 2026. The directory now shows both periods of service and keeps the previous commissioner’s record separate."],
   ["2026-12-27", "Votes to take a bill off the local calendar", "Votes on removing a measure from a calendar, or on adopting a substitute text, were counted as final votes on the bill. They now count as steps, which lowers some “voted both ways” and key vote counts."],
   ["2026-12-27", "Votes by David Scott and Marjorie Taylor Greene in 2025–26", "They were left out of party comparisons because the source roster omitted them. They now count, which changed some U.S. House percentages slightly.", ["S001157", "G000596"]],

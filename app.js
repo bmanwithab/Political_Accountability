@@ -17,7 +17,10 @@ const pages = {
   bills: "Georgia bills",
   budget: "State budget bills",
   orders: "Executive orders",
-  money: "Campaign money",
+  statefinance: "Georgia campaign money",
+  rates: "Utility rate decisions",
+  audits: "State audits",
+  money: "Federal campaign money",
   trades: "Stock trades",
   ethics: "Disclosures and lobbying",
   ballot: "Ballot guide",
@@ -37,9 +40,9 @@ const pages = {
 // Seven top-level sections. Related pages appear as tabs under the heading.
 const sections = [
   ["Officials", ["people", "check", "changes", "compare", "my", "alerts"]],
-  ["Votes", ["votes", "unity", "voice"]],
+  ["Votes", ["votes", "unity", "rates", "voice"]],
   ["Bills", ["now", "bills", "budget", "orders"]],
-  ["Money", ["money", "trades", "ethics"]],
+  ["Money", ["money", "statefinance", "trades", "ethics", "audits"]],
   ["Elections", ["ballot", "elections"]],
   ["Local", ["community", "local", "schools"]],
   ["About", ["sources", "claims", "fix"]],
@@ -56,7 +59,10 @@ const shortNames = {
   bills: "2025–26 bills",
   budget: "Budget bills",
   orders: "Executive orders",
-  money: "Campaigns",
+  statefinance: "Georgia campaigns",
+  audits: "State audits",
+  rates: "Utility rates",
+  money: "Federal campaigns",
   trades: "Stock trades",
   ethics: "Disclosures",
   ballot: "Ballot guide",
@@ -324,9 +330,14 @@ function render(keep = false) {
     if (route === "unity") refreshUnity();
     if (route === "now") startNow();
     if (route === "community") showCommunity();
+    if (route === "statefinance") filterFunds();
+    if (route === "audits") filterAudits();
     if (route === "report" && scope) startReport();
     if (route === "changes") setTimeout(() => $("allchanges") && drawAllChanges(8), 30);
   }
+  if (activePlace && route !== "community")
+    for (const link of document.querySelectorAll('a[href="#community"]'))
+      link.setAttribute("href","#community?place="+activePlace);
   if (route === "official" && scope) startDashboard();
   if (route === "home") startHome();
   main.querySelectorAll("form.finder").forEach(finder);
@@ -556,7 +567,10 @@ function home() {
    ["check", "Is this true?", "Type something you heard about an official and see the votes, quotes and sources."],
    ["changes", "Position changes", "Where an official’s votes or statements differed, with both sources."],
    ["ballot", "Ballot guide", "Who is running next, side by side, and who was on your 2026 ballot."],
-   ["money", "Campaign money", "What federal candidates raised and spent, from FEC reports."],
+   ["statefinance", "Georgia campaigns", "Search state campaign totals and large PAC gifts."],
+   ["rates", "Utility rate decisions", "See what commissioners decided and how it could affect bills."],
+   ["audits", "State audits", "Read findings on public money and check the original reports."],
+   ["money", "Federal campaign money", "What federal candidates raised and spent, from FEC reports."],
    ["bills", "Georgia bills", "Every bill and resolution from the 2025–26 session, with its status."],
    ["compare", "Compare two officials", "See how often two members of a chamber voted the same way."],
    ["community", "Community and local spending", "Census figures, school spending and selected council decisions."],
@@ -602,8 +616,8 @@ const lists = {
   get trades() { return `Our source lists five Georgia members of Congress. Reports were unavailable for ${profile("M001218")}. Trades may belong to a spouse or child. A filing alone does not establish misconduct.`; },
   local: "Agendas and minutes that mention selected topics. A mention does not mean a policy was adopted.",
   orders: "Governor’s executive orders since 2020.",
-  schools: "Every Georgia school district. Board member listings currently cover Troup County only.",
-  elections: "Statewide races from 2018 and 2022, plus the 2026 general election and runoff. Winners may not have taken office yet.",
+  schools: "Search Georgia school districts. A place name does not establish which school serves an address.",
+  elections: "Georgia House and Senate races since 2017, selected statewide results and the 2026 ballot. District boundaries change. The same number can represent different voters.",
   budget: "Georgia budget measures from 2025–26. These authorize spending. They do not show what was actually paid.",
 };
 const placeholders = {
@@ -683,7 +697,7 @@ function listPage() {
       ["Georgia State Senate", "Georgia Senate"],
       ["Georgia House of Representatives", "Georgia House"],
       ["District Attorney", "District attorneys"],
-    ], a("r")) + pick("year", "Year", [["", "All years"], "2026", "2022", "2018"], a("y"));
+    ], a("r")) + pick("year", "Year", [["", "All years"], ...years], a("y"));
   if (["votes", "orders", "trades", "money", "local"].includes(p))
     filters += pick("year", p === "money" ? "Election cycle" : "Year", [
       ["", p === "money" ? "All cycles" : "All years"],
@@ -691,18 +705,30 @@ function listPage() {
       ...(["votes","trades"].includes(p) ? periodOptions().slice(1).map(([,t]) => [t,t]) : []),
       ...years.filter((y) => p !== "money" || +y % 2 === 0),
     ], a("y"));
+  const selected = ["local","schools"].includes(p) && communities.find(c=>c[0]===a("place"));
   const aside = {
     people: pageLink("compare", "Compare two officials"),
-    budget: link("https://open.ga.gov/", "Actual spending on Open Georgia"),
-    money: pageLink("ethics", "Georgia state campaign reports"),
-    schools: pageLink("people", "Troup County school board", { q: "Troup County Schools", b: "Local" }),
+    budget: link("https://open.ga.gov/", "Actual spending on Open Georgia") + " " + pageLink("audits","State audits"),
+    money: pageLink("statefinance", "Georgia state campaign reports"),
+    schools: pageLink("community","Community and local spending",selected ? {place:selected[0]} : {}),
     elections: link("https://mvp.sos.ga.gov/", "Check your registration"),
-    local: pageLink("community", "Community and local spending"),
+    local: pageLink("community", "Community and local spending",selected ? {place:selected[0]} : {}),
   }[p];
   $("page").innerHTML = `<p class="lead">${lists[p]} ${aside || ""}</p>${p === "elections" ? reminderBox() : ""}
+ ${selected ? note(`<b translate="no">${esc(selected[1])}</b> · ${pageLink(p,"Show all places")}`) : ""}
  ${official ? `<div class="note">Showing records for <b>${profile(scope)}</b>. ${pageLink(p, "Show everyone")}</div>` : ""}
  <div class="filters"><label class="field grow"><span>Search</span><input id="q" type="search" value="${esc(a("q"))}" placeholder="${placeholders[p]}" oninput="query()"></label>${filters}</div>
- <div id="hint"></div><div class="count"><b id="count" role="status"></b>${pageLink(p, "Clear all filters", {}, "")}</div><div id="results"></div><div id="next"></div>`;
+ <div id="hint"></div><div class="count"><b id="count" role="status"></b>${pageLink(p, "Clear all filters", selected ? {place:selected[0]} : {}, "")}</div><div id="results"></div><div id="next"></div>`;
+  if (p === "local" || p === "schools") syncPlaceTabs(selected);
+  if (selected) {
+    state.place = selected;
+    if (p === "local") {
+      const id = placeKey(selected);
+      $("page").insertAdjacentHTML("beforeend",(id === "1339244" ? hogansvilleCouncil() : "") + placeGovernment(selected, evidence.local[id] || {}, id));
+    }
+    if (p === "schools") $("page").insertAdjacentHTML("beforeend",schoolRecord(selected));
+  }
+  if (p === "schools" && !selected && live.schools) $("page").insertAdjacentHTML("afterbegin",schoolBars());
   const keep = limit;
   query();
   if (keep !== limit) {
@@ -793,7 +819,7 @@ function query() {
         if (route === "trades")
           return (!scope || scope === x[1]) && x[0].startsWith(y) && match(P[x[1]]?.n, x[2], x[3]);
         if (route === "local")
-          return x[0].startsWith(y) && (!val("topic") || x[3] === val("topic")) && match(x[1], x[2], topics[x[3]], x[4]);
+          return (!state.place || x[1] === jurisdiction(state.place)) && x[0].startsWith(y) && (!val("topic") || x[3] === val("topic")) && match(x[1], x[2], topics[x[3]], x[4]);
         if (route === "elections") {
           const r = val("race");
           return (
@@ -801,12 +827,13 @@ function query() {
             match(x[1].replace("PSC", "PSC Public Service Commission"), x[2] ? "district " + x[2] : "", x[4].map((c) => c[0]).join(" "))
           );
         }
+        if (route === "schools" && state.place && !schoolNames(state.place).includes(x[0])) return false;
         return String(x[0]).startsWith(y) && match(...x.slice(0, -1));
       })
       .sort((m, n) => (route === "schools" ? m[0].localeCompare(n[0]) : route === "elections" ? 0 : route === "money" ? n[0] - m[0] || m[2].localeCompare(n[2]) : String(n[byDate]).localeCompare(String(m[byDate]))));
   }
   $("hint").innerHTML = hint;
-  remember({ q: raw, b, y, id: scope, p: party, k: kind, v: pos, s: val("stage"), t: val("topic"), r: val("race"), i: val("issue") });
+  remember({ place: state.place?.[0], q: raw, b, y, id: scope, p: party, k: kind, v: pos, s: val("stage"), t: val("topic"), r: val("race"), i: val("issue") });
   draw();
 }
 // An exact bill number wins. Otherwise every word must appear in the title or motion.
@@ -824,7 +851,7 @@ function searchVotes(vs, raw) {
 function draw() {
   $("count").textContent = plural(items.length, "result");
   $("results").innerHTML = !items.length
-    ? note("Nothing in this snapshot matches. Try fewer words or clear the filters.")
+    ? note(route === "local" && state.place ? "No matching topic mentions. Council and commission decisions are listed separately below." : "Nothing in this snapshot matches. Try fewer words or clear the filters.")
     : state.groups
       ? state.groups
           .map(
@@ -887,7 +914,7 @@ function contest(x) {
       ([n, p, v, w]) =>
         `<div class="cand ${w ? "won" : ""}"><span>${profile(candidateId(x,n),n)}${p ? ` ${partyBadge(p)}` : ""}${w ? tag(/Amendment/.test(office) ? "Majority" : "Winner") : ""}</span>${v == null ? "<b>Votes not reported</b>" : `<b>${num(v)}${total ? ` <small>${ratio(v, total)}</small>` : ""}</b><i><u style="width:${total ? (100 * v) / total : 0}%"></u></i>`}</div>`,
     )
-    .join("")}${decided ? "" : `<p class="muted">${people.length > 1 ? "No candidate won outright. This race went to a runoff." : "The source does not list a result."}</p>`}<div class="links">${link(url, recordedRace(x) ? "Georgia Secretary of State" : "Results")}${people.length > 1 && !isMeasure(x) ? pageLink("ballot", "Candidates side by side", { c: pastKey(x) }) : ""}</div></article>`;
+    .join("")}${decided ? "" : `<p class="muted">${people.length > 1 ? "No candidate won outright. This race went to a runoff." : "The source does not list a result."}</p>`}<div class="links">${link(url, recordedRace(x) ? "Georgia Secretary of State" : "Results")}${districtRace(x) ? link(districtData,"Georgia Civic Data") : ""}${people.length > 1 && !isMeasure(x) ? pageLink("ballot", "Candidates side by side", { c: pastKey(x) }) : ""}</div></article>`;
 }
 function record(x) {
   switch (route) {
@@ -1066,6 +1093,7 @@ function compare() {
     ${line("Not voting", (p, x) => (x.counted ? `${num(x.missed)}<small>${num(x.counted - x.cast - x.missed)} present</small>` : "N/A"))}
     ${line("Final votes cast", (p, x, i) => (x.counted ? num(votes[i].filter((v) => canVote(v) && binary(castBy(p, v)) && isFinal(v)).length) : "N/A"))}
     ${line("Voted with most of the other party", (p, x) => (x.across ? `${ratio(x.common, x.across)}<small>${num(x.common)} of ${num(x.across)}</small>` : "No comparison"))}
+    ${line("Georgia campaign receipts by cycle", (p)=>stateCompare(p,y))}
     ${line("Campaign receipts by federal cycle", (p) => comparisonMoney(p, y))}
     ${line("Reported stock trades", (p) => comparisonTrades(p, y))}
     ${line("Check the records", (p, x, i) => `${pageLink("official", "Full dashboard", { id: p.id })}${votes[i].length ? `<small>${pageLink("votes", "Voting record", { id: p.id, ...(y ? { y: periodLabel(y, +y + 1) } : {}) })}</small>` : ""}`)}
@@ -1137,7 +1165,7 @@ const statements = {
 };
 const portals = {
   state: () =>
-    link("https://media.ethics.ga.gov/Search/Campaign/Campaign_ByName.aspx", "Georgia campaign reports") +
+    pageLink("statefinance","Georgia campaign reports") + link(statePortal(2026), "PeachFile") + link(statePortal(2024),"Older state reports") +
     link("https://media.ethics.ga.gov/search/lobbyist/lobbyist_byname.aspx", "Georgia lobbyists and clients") +
     link("https://ethics.ga.gov/records-search-all/", "Georgia personal financial disclosures"),
   federal: () =>
@@ -1152,6 +1180,9 @@ const special = {
   voice: voicePage,
   ballot: ballotPage,
   community: communityPage,
+  statefinance: stateFinancePage,
+  audits: auditsPage,
+  rates: ratesPage,
   compare,
   alerts: alertsPage,
   more: () =>
@@ -1199,8 +1230,9 @@ const special = {
  <p><b>Georgia votes.</b> 6,913 roll calls from five regular sessions and the 2026 special session. VoteGA’s passage records are a subset of legislative business. Bills, sponsors and vetoes cover the 2025–26 regular session only.</p>
  <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>
  <p><b>Officials.</b> Party and district on a dashboard reflect the latest listing. Votes use the matching session. ZIP matches use 2023 district maps. Five people who moved from the legislature to another office have both records joined by hand. Other listings that share a name are kept apart.</p>
- <p><b>Money.</b> FEC summaries span five cycles and link to officials by FEC ID only. Several campaign records for one person are shown separately, because money moved between them would be counted twice. Stock trades cover five filers. Georgia state donations, lobbying and personal finances are only in the ${pageLink("ethics", "official databases")}.</p>
- <p><b>Everything else.</b> Executive orders from 2020, election results from 2018, 2022 and 2026, selected local listings, meeting topics and school districts. Georgia’s state donor and lobbyist reports have no public bulk file we could find, so we link to the official search instead.</p>
+ <p><b>Money.</b> FEC summaries span five cycles and link to officials by FEC ID only. Several campaign records for one person are shown separately, because money moved between them would be counted twice. Stock trades cover five filers. ${pageLink("statefinance","Georgia campaigns")} <span>covers selected 2022 and 2024 records and the 2026 PeachFile snapshot. Search the original system by filer. Itemized groups can differ from total receipts.</span></p>
+ <p><b>Everything else.</b> Local reports, state audits and rate decisions each have different coverage. Source links appear next to each record.</p>
+ ${evidenceCoverage()}
  ${updateLog()}
  <h3>Money and influence</h3><p>Committee gifts are FEC transaction types 24K and 24Z. Outside spending is types 24E and 24A. Lobbyist giving is matched by the official’s name on LD-203 reports. House filings are matched by name and state. Senate filings are not listed, because each reader must accept the Senate’s terms first.</p>
  ${moneyVotesMethod()}
@@ -1259,7 +1291,9 @@ async function start() {
     R = await unpack(Uint8Array.from(atob(recordChunk), (x) => x.charCodeAt(0)));
     D = data;
     P = D.people;
+    evidence = await unpack(Uint8Array.from(atob(evidenceChunk), (x) => x.charCodeAt(0)));
     await loadLive();
+    indexEvidence();
     addArchive();
     prepare();
     await loadFindings();

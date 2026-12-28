@@ -31,7 +31,7 @@ function pastContest(x) {
     date: x[0],
     federal: /^U\.?S/.test(x[1]),
     source: x[5],
-    sourceName: recordedRace(x) ? "Georgia Secretary of State" : "Georgia Secretary of State results, through VoteGA",
+    sourceName: districtRace(x) ? "Georgia Secretary of State via Georgia Civic Data" : recordedRace(x) ? "Georgia Secretary of State" : "Georgia Secretary of State results, through VoteGA",
     total: x[3],
     runoff: !x[4].some((c) => c[3]) && x[4].length > 1,
     past: true,
@@ -56,7 +56,13 @@ function recordCell(c) {
   return `${m.counted ? `Cast a yea or nay on ${m.score.toFixed(1)}% of eligible votes. ` : "No recorded votes. "}<br>${esc(seat(p))}${current(p) ? "" : ", former member"}<br>${pageLink("official", "Full dashboard", { id: p.id })}`;
 }
 function moneyCell(c, contest) {
-  if (!contest.federal) return link("https://media.ethics.ga.gov/Search/Campaign/Campaign_ByName.aspx", "Search official reports");
+  if (!contest.federal) {
+    const year = Number(contest.date.slice(0,4));
+    const reports = P[c.id] ? stateMoneyFor(P[c.id]).filter(f=>f.year === year &&
+      (f.office==="State Senator" ? contest.office.startsWith("Georgia State Senate,") : f.office==="State Representative" ? contest.office.startsWith("Georgia House of Representatives,") : contest.office.startsWith(f.office)) &&
+      (!f.district || contest.office.endsWith("District "+f.district))) : [];
+    return (reports.length ? reports.map(stateRecord).join("<br>")+"<br>" : "") + link(statePortal(year), "Search official reports");
+  }
   const rows = D.money.filter((x) => String(x[0]) === contest.date.slice(0, 4) && ((c.fec && x[1] === c.fec) || (c.id && x[8] === c.id)));
   return rows.length
     ? rows.map((x) => `<b>${usd(x[4])}</b> raised, <b>${usd(x[5])}</b> spent ${link(`https://www.fec.gov/data/candidate/${x[1]}/?cycle=${x[0]}`, "FEC report")}`).join("<br>")

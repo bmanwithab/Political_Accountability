@@ -46,7 +46,7 @@ const giftNote = `<div class="note"><b>A match does not prove influence.</b> Gro
 function moneyVotes(p) {
   const missing = (why) => `${giftNote}<p><b>Not available for this official.</b> ${why}</p>`;
   if (!p.b.startsWith("US"))
-    return `${missing("Donors to Georgia’s state and local officials are not in our records yet, so we can’t sort them by industry. This is a gap in our data. It says nothing about the official.")}<div class="links">${link("https://peachfile.ethics.ga.gov/public/cf/publiccandidate", "Search state reports filed since January 2026")}${link("https://ethics.ga.gov/records-search-all/", "Search older state reports")}</div>`;
+    return `${missing("State filings show some contribution sources. The industry comparison covers federal committees only.")}<div class="links">${link("https://peachfile.ethics.ga.gov/public/cf/publiccandidate", "Search state reports filed since January 2026")}${link("https://ethics.ga.gov/records-search-all/", "Search older state reports")}</div>`;
   if (!current(p)) return missing("We sort gifts only for Georgia’s current members of Congress.");
   const cycles = sortedCycles(p);
   if (!cycles.length) return `${giftNote}<p class="muted">${live.money ? "No committee gifts are sorted for this official yet. The next update may add them." : pending}</p>`;

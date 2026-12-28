@@ -2,13 +2,21 @@
 
 Search Georgia offices, compare recorded votes and examine financial and local records. This independent static app includes an offline snapshot dated December 27, 2026. No account, API key, ads, analytics, external fonts or server database. External citations and GitHub correction drafts open only when selected.
 
+## Local and state records · December 28, 2026
+
+Choose **Local** and search for a city, town or county. The selected Census ID controls spending, budget documents, council or commission records and school districts. Community, Meetings and Schools share that selection in the URL. For example, `/#community?place=16000US1355020` opens Newnan and `/#community?place=05000US13077` opens Coweta County. County school figures are labeled separately from city government. Missing municipal records remain unavailable. A motion can postpone or reject a proposal even when the motion passes.
+
+Use **Money → Georgia campaigns** for state filings and large PAC payments, **Money → State audits** for spending findings, **Votes → Utility rates** for commission decisions and **Elections → Results** for historical district races. Open **Record coverage** on a dashboard for the periods linked to that official. These additions do not change voting participation.
+
+The additional records are a reviewed snapshot. Daily updates do not replace them. The sources, dates, filters and scope are in [SOURCES.md](SOURCES.md). Build steps are in [AGENTS.md](AGENTS.md).
+
 ## Directory and comparisons
 
 See [SOURCES.md](SOURCES.md) for the complete source register, data refresh steps, limitations and recommendations. Use **Officials → Find** to browse by office, party and two-year period. ZIP lookups use current districts. **Compare by office** on a dashboard shows other people listed for that office or district number. Boundaries can change.
 
 **Officials → Compare** accepts current and former officials even without shared votes. For example, `/#compare?id=818&with=ga-lt-governor` compares two lieutenant governors and their separate legislative records. The period applies to roll calls, election dates, two-year FEC cycles and transactions. Office history shows the recorded spans that intersect it. A chamber selector narrows the choices. Only shared yea or nay votes count toward agreement. A comparison link contains public IDs and an optional period. It never includes personal votes or saved lists.
 
-The 2017–2026 directory includes Georgia legislators, statewide executive and commission seats, both appellate courts, Georgia’s members of Congress and partial local coverage. Party labels refer to the listed office and period. Missing terms, dates or records remain explicitly unavailable. Links on verified names open the relevant dashboard in the same tab. The archive keeps the three additional statewide election files separate from the 2026 ZIP ballot guide.
+The 2017–2026 directory includes Georgia legislators, statewide executive and commission seats, both appellate courts, Georgia’s members of Congress and partial local coverage. Party labels refer to the listed office and period. Missing terms, dates or records remain explicitly unavailable. Links on verified names open the relevant dashboard in the same tab. The archive keeps the supplemental historical results separate from the 2026 ZIP ballot guide.
 
 ## Coolify
 
@@ -112,7 +120,7 @@ Open index.html in a recent Chromium, Safari or Firefox browser with the part fi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-For static hosting copy index.html, style.css, app.js, communities.js, records.js, live.js, scorecard.js, moneyvotes.js, ballot.js, ballot-data.js, voice.js, alerts.js, dashboard.js, findings.js, changes.js, check.js, unity.js and every part*.js file to the web root. Keep raw inputs out of any hosted directory. For a portable single file, run `python tools/bundle.py Georgia-Record.html`. The browser needs DecompressionStream. Browser storage on file URLs varies. Saved choices, stars and comparisons are private to that browser profile and anyone using it. Use Saved to clear them.
+For static hosting run `sh deploy/package.sh /tmp/georgia-record-site` with a fresh output directory. Publish that directory with its assets and live subdirectories together.
 
 Try ZIP 30230, then verify your exact district using the state link. Search HB 974 under Bills to inspect its motions. Open Officials, then Compare, and pick two members of the same chamber. Open a roll call to record your own position. Open About to audit the datasets.
 
@@ -125,14 +133,16 @@ Try ZIP 30230, then verify your exact district using the state link. Search HB 9
 | Directory | 1,024 source IDs, 1,019 directory entries, 291 portraits | 480 Georgia state, 31 federal and 508 local entries after five reviewed cross-ID joins. Local directory is partial |
 | Legislation | 5,480 Georgia bills and resolutions | 2025–26 regular session. Appropriations search links to spending records |
 | Finance | 659 Georgia federal candidate summaries and 3,476 transaction rows | FEC cycles 2018–26. Partial stock coverage for five filers. Richard McCormick retrieval failed upstream |
-| Local | 1,703 keyword matches and 180 school districts | Selected published meetings. Troup school board, county commission and Hogansville council listings supplement VoteGA |
-| Other | 3,908 executive orders and 295 contests | 2020–26 orders, 275 contests from 2026 plus 20 statewide contests from 2018 and 2022 |
+| Georgia campaigns | 1,709 committee reports, including 639 selected PAC payments | 2022, 2024 and 2026 snapshots. No individual donors |
+| Local | 1,703 topic mentions, 4,018 selected motions, 180 school districts | 524 cities and 159 counties have at least one annual expenditure total. Budget and minutes coverage varies |
+| Oversight | 8 utility entries, 19 federal award findings and 2 state audit summaries | Selected publicly documented decisions and programs |
+| Other | 3,908 executive orders and 1,298 contests | 2020–26 orders, 275 contests from 2026, 20 statewide contests from 2018 and 2022 and 1,003 historical legislative contests |
 
 Counts reflect the available sources, which have different cutoffs. Missing records do not imply a zero, absence or wrongdoing. ZIPs use 2023 plans and can span districts. Profile party and seat use the latest available listing, while motion details use the session roster. The homepage lists four statewide offices and both US Senate seats by office. Listings are alphabetized by displayed name. All parties use the same filters, calculations and visual treatment.
 
 A Georgia roll covering multiple bills counts once per source roll ID and session. Historical congressional codes 1 and 6 mean yea and nay. Code 0 is excluded. Other statuses remain separate. Both comparison denominators require shared binary choices. Recognized speaker elections are excluded. Motion hints are simple reading aids based on wording. Read the document version and motion before interpreting a decision.
 
-Voting by residents who confirm a home address is built but closed until the service in voice/ is set up. See voice/README.md. Its answers are voluntary, so the app has no representative district poll, automated misconduct or conflict judgment, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign disclosures, lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
+Voting by residents who confirm a home address is built but closed until the service in voice/ is set up. See voice/README.md. Its answers are voluntary, so the app has no representative district poll, automated misconduct or conflict judgment, automated position reversal detector or physical attendance register. Two office statements demonstrate claim sourcing. State campaign summaries include links to the filing systems. Lobbying, personal financial reports and actual state expenditures link to official portals. The correction form prepares a draft for public review through GitHub Issues.
 
 ## Source and reuse notes
 

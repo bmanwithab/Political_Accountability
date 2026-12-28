@@ -424,24 +424,15 @@ const bars = (list, total) =>
     )
     .join("");
 function communityPage() {
-  const budget =
-    "https://www.cityofhogansville.org/Assets/Files/Copy%20of%202025-2026%20Proposed%20Budget%20City%20of%20Hogansville%20Public%20Copy.pdf";
   return `<section><h2>Who lives here</h2><p class="lead">Census estimates for any Georgia county, city or town.</p>
  <div class="filters"><label class="field grow"><span>Find a place</span><input id="placeQuery" type="search" value="${esc(args.get("q") || "")}" placeholder="City, town or county" oninput="filterCommunity()"></label><label class="field grow"><span>Place</span><select id="place" onchange="showCommunity()">${communityOptions(args.get("q") || "")}</select></label></div><div id="population"></div>
  <details><summary>About these figures</summary><p>From the Census Bureau’s 2020–24 American Community Survey, table B02001, via Census Reporter. Categories are race alone or multiple races. Hispanic origin is recorded separately. The ± values are published margins of error, and small estimates are especially uncertain.</p><p>Our records have no consistent source of self-identified race for officeholders, so we do not report or guess it.</p>${link("https://censusreporter.org/tables/B02001/", "Census table definitions")}</details></section>
- ${live.schools ? `<section><h2>School spending per student</h2>${schoolBars()}</section>` : ""}
- ${live.schools ? "<section hidden>" : "<section>"}<h2>School spending per student, 2023–24</h2><p class="lead">Current operations, from the Census Bureau’s school finance survey via StatNorth. Two districts are covered so far.</p>
- ${[
-   ["Coweta", 14562, 9482],
-   ["Troup", 15162, 8491],
- ]
-   .map(
-     ([c, n, i]) =>
-       `<div class="barrow still"><b>${c} County</b><span class="line"><i style="width:${n / 200}%"></i></span><span>${usd(n)}</span><small>${usd(i)} of it on instruction. ${link("https://statnorth.us/school-districts/ga/" + c.toLowerCase() + "-county", "Source")}</small></div>`,
-   )
-   .join("")}
- <div class="links">${link("https://www.troup.org/departments/about-finance/budget-information", "Troup school budgets")}</div></section>
- <section><h2>Hogansville city budget, 2025–26</h2><p class="lead">Selected lines from the proposed general fund of ${usd(8769542)}. A proposal is not proof of what was spent, or where.</p>
+ <div id="placeRecords"></div>`;
+}
+function hogansvilleRecords() {
+  const budget =
+    "https://www.cityofhogansville.org/Assets/Files/Copy%20of%202025-2026%20Proposed%20Budget%20City%20of%20Hogansville%20Public%20Copy.pdf";
+  return `<section><h2>Hogansville city budget, 2025–26</h2><p class="lead">Selected lines from the proposed general fund of ${usd(8769542)}. A proposal is not proof of what was spent, or where.</p>
  ${bars(
    [
      ["Police, court and code enforcement", 4420772],
@@ -454,7 +445,10 @@ function communityPage() {
  )}
  <p class="muted">Street lines are already part of department budgets, so don’t add them together. Bars show the share of the whole fund.</p>
  <div class="links">${link(budget + "#page=3", "Proposed budget, page 3")}${link(budget + "#page=12", "Street detail, pages 12–13")}${link("https://censusreporter.org/profiles/16000US1339244/", "Hogansville population")}</div></section>
- <section><h2>Hogansville council decisions</h2><p class="lead">${councilDecisions.length} selected motions from six 2026 meetings. The selection does not show how often the council disagrees, and an approved bid is not proof of payment.</p>
+ ${hogansvilleCouncil()}`;
+}
+function hogansvilleCouncil() {
+  return `<section id="placeCouncil" tabindex="-1"><h2>Hogansville council decisions</h2><p class="lead">${councilDecisions.length} selected motions from six 2026 meetings. The selection does not show how often the council disagrees, and an approved bid is not proof of payment.</p>
  <div class="filters">${pick("localType", "Topic", [["", "All topics"], ...new Set(councilDecisions.map((x) => x[1]))], "", "$('townRows').innerHTML=localRows(this.value)")}</div>
  <div id="townRows" class="rows">${localRows("")}</div><div class="links">${link("https://www.cityofhogansville.org/AgendasAndMinutes.aspx", "City meeting archive")}${pageLink("people", "Hogansville council members", { q: "Hogansville", b: "Local" })}</div></section>`;
 }
@@ -464,17 +458,16 @@ function communityMatches(q) {
     .filter((x) => norm(x[1]).includes(n))
     .sort((a, b) => (n ? (norm(b[1]) === n) - (norm(a[1]) === n) : 0));
 }
-function communityOptions(q) {
+function communityOptions(q, selected = args.get("place")) {
   return communityMatches(q)
     .map(
       ([id, name]) =>
-        `<option value="${id}" ${!q && id === "16000US1339244" ? "selected" : ""}>${esc(name)}${id.startsWith("160") ? " (city or town)" : ""}</option>`,
+        `<option value="${id}" ${id === (selected || (!q && "16000US1339244")) ? "selected" : ""}>${esc(name)}${id.startsWith("160") ? " (city or town)" : ""}</option>`,
     )
     .join("");
 }
 function filterCommunity() {
-  $("place").innerHTML = communityOptions(val("placeQuery"));
-  remember({ q: val("placeQuery").trim() });
+  $("place").innerHTML = communityOptions(val("placeQuery"), "");
   showCommunity();
 }
 const raceLabels = [
@@ -501,22 +494,26 @@ function showCommunity() {
   $("population").innerHTML = row
     ? populationOf(row) + countySpending(row)
     : note("No place matches that name. Check the spelling or try the county.");
+  $("placeRecords").innerHTML = row ? placeRecords(row) : "";
+  const q = val("placeQuery").trim();
+  if (row || q) remember({ q, place: row?.[0] });
+  syncPlaceTabs(row);
 }
 // Local rosters name consolidated governments and two counties differently from the Census file.
 const censusNames = {
   "Athens-Clarke County": "Clarke County",
   "Augusta-Richmond County": "Richmond County",
   "Columbus-Muscogee County": "Muscogee County",
+  "Macon-Bibb County": "Bibb County",
   Chattooga: "Chattooga County",
   Montgomery: "Montgomery County",
   "Troup County Schools": "Troup County",
 };
 const placeOf = (p) => p.d.split(" · ")[0];
+const censusByName = new Map(communities.map(c => [c[0].slice(0,3) + c[1],c]));
 function censusFor(p) {
   const place = placeOf(p),
     name = censusNames[place] || place.replace(/^City of /, ""),
     city = place.startsWith("City of ") || place === "Hogansville";
-  return communities.find(
-    (x) => x[1] === name && x[0].startsWith(city ? "160" : "050"),
-  );
+  return censusByName.get((city ? "160" : "050")+name);
 }

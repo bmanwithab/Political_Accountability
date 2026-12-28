@@ -106,3 +106,41 @@ for date, office, district, total, candidates, source in archive["elections"]:
     assert source == archive["sources"]["election"][1]
 assert len(contests) == 20
 print(f"Archive checked with {len(combined)} source IDs, {len(contests)} additional election contests")
+
+# The supplemental snapshot can be checked without downloading donor-level source files.
+extra = json.loads(gzip.decompress(base64.b64decode(
+    (root / "evidence-data.js").read_text().split('"')[1], validate=True)))
+places = extra["local"]
+geo = json.loads((root / "communities.js").read_text().split("=")[1].strip().rstrip(";"))
+assert set(places) == {r[0].split("US")[1] for r in geo if not r[0].startswith("040")}
+assert all(len(k) == 5 or (v["counties"] and all(c in places and len(c) == 5 for c in v["counties"]))
+           for k, v in places.items())
+assert sum("spent" in v and len(k) == 7 for k, v in places.items()) == 524
+assert sum("spent" in v and len(k) == 5 for k, v in places.items()) == 159
+budgets = [v["budget"] for v in places.values() if "budget" in v]
+assert len(budgets) == len(set(budgets)) == 685
+assert places["1355020"]["budget"] == "1501" and places["1339244"]["budget"] == "1186"
+assert places["1334428"]["counties"] == ["13077"] and places["1339244"]["counties"] == ["13285"]
+assert len(extra["schools"]) == 180 and set(extra["schools"]) == {x[0] for x in d["school"]}
+motions = 0
+for place in places.values():
+    for date, url, decisions in place.get("meetings", []):
+        assert date.startswith("2026-") and url.startswith("https://") and decisions
+        for title, motion, passed, yes, no in decisions:
+            assert title and motion and passed in (0, 1) and min(yes, no) >= 0 and yes + no > 0
+            motions += 1
+assert motions == 3992
+assert len(extra["races"]) == len({tuple(r[:3]) for r in extra["races"]}) == 1003
+for date, office, district, total, ballot in extra["races"]:
+    assert "2017" <= date < "2026" and district and sum(c[2] for c in ballot) == total > 0
+    assert all((not c[4] or c[4] in combined) and c[3] == (c[2]*2 > total) for c in ballot)
+reports = extra["finance"]
+assert len(reports) == len({f["ref"] for f in reports}) == 1709
+assert sum(bool(f["id"]) for f in reports) == 499
+assert all(not f["id"] or f["id"] in combined for f in reports)
+assert all(set(f) == set("year ref name office district id committee party raised spent cash groups gifts closed".split())
+           for f in reports)
+gifts = [gift for f in reports for gift in f["gifts"]]
+assert len(gifts) == 639 and all(re.search(r"\b(PAC|Political Action Committee)\b", n, re.I) and value > 0
+                                 for n, value in gifts)
+print(f"Checked {len(places)} places, {motions} imported motions and {len(reports)} Georgia campaign reports")

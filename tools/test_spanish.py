@@ -65,6 +65,8 @@ with sync_playwright() as w:
       for (const p of all) { const k = [p.b, status(p), !!p.votes, !!P[earlierRecord[p.id]]].join(); if (!kinds.has(k)) kinds.set(k, p.id) }
       return [...new Set([...kinds.values(), 'O000174', 'C001103', 'ga-governor', 'ga-lt-governor', '805', 'nobody'])] }""")
     routes += [f"#{r}?id={i}" for i in ids for r in ("official", "report")]
+    routes += ["#community?place=" + k for k in ("16000US1355020","05000US13077","16000US1304000","16000US1334428","05000US13285","16000US1344340","16000US1325692")]
+    routes += ["#local?place=16000US1355020", "#schools?place=16000US1355020", "#statefinance?ref=6081:495", "#statefinance?q=none123456", "#rates", "#audits?q=health"]
     routes += ["#people?q=30230", "#people?q=99999", "#people?b=former", "#people?b=Local", "#people?q=zzzz", "#compare?id=O000174", "#elections?r=state",
         "#votes?id=O000174", "#votes?k=nominee", "#votes?b=US+House&k=final", "#local?q=Hogansville", "#unity?b=US+Senate", "#unity?b=US+House", "#bills?k=bill", "#trades?id=C001103"]
     for r in routes:

@@ -269,7 +269,8 @@ function factBlocks(claim) {
   }
   if (say(/\b(donors?|donat\w+|money|funded|fundrais\w+|raised|contribut\w+|pacs?|lobby\w*|bought|paid|bribe\w*)\b/i)) {
     const money = D.money.filter((x) => x[8] === p.id && (!claim.years || inYears(claim, String(x[0])))).sort((a, b) => b[0] - a[0] || b[4] - a[4]);
-    out.push(["Campaign money and lobbying", `${money.length ? `<div class="rows">${money.slice(0, 5).map(moneyRow).join("")}</div>${givers(p)}` : `<p>${fed ? "We hold no matching FEC totals for this person and period." : "Georgia keeps state and local campaign reports in its own database, which we link below."}</p>`}<p class="muted">A donation is not proof of influence.</p><div class="links">${fed ? portals.federal() : portals.state()}</div>`]);
+    const reports = stateMoneyFor(p).filter(f=>!claim.years || inYears(claim,String(f.year)));
+    out.push(["Campaign money and lobbying", `${reports.map(f=>stateLine(f,true)).join("")}${money.length ? `<div class="rows">${money.slice(0, 5).map(moneyRow).join("")}</div>${givers(p)}` : reports.length ? "" : `<p>${fed ? "We hold no matching FEC totals for this person and period." : "Georgia keeps state and local campaign reports in its own database, which we link below."}</p>`}<p class="muted">A donation is not proof of influence.</p><div class="links">${fed ? portals.federal() : portals.state()}</div>`]);
   }
   if (say(/flip.?flop|flipped|revers(ed|al)|changed (his|her|their|its|position|mind|sides?)|both ways|used to (support|oppose)/i)) {
     const found = voteChanges(p),

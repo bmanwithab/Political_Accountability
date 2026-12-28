@@ -295,7 +295,7 @@ with sync_playwright() as w:
         go("#money?q=John+Lewis")
         assert p.locator('#results h3 a[href="#official?id=L000287"]').count() >= 1
         go("#elections?y=2018")
-        assert len(ev("items")) == 12
+        assert ev("items.length") == 249 and ev("items.filter(x=>!districtRace(x)).length") == 12
         assert p.locator('#results a[href="#official?id=818"]').count() == 1
         assert ev("D.elections.filter(recordedRace).every(x=>x[4].every(c=>!c[4] || contest(x).includes('#official?id='+c[4])))")
         assert ev("""['Democratic','Republican','Independent','Nonpartisan',''].map(p=>partyBadge(p).split('affiliation ')[1].split('"')[0])""") == ["dem","rep","other","neutral","neutral"]
@@ -340,9 +340,48 @@ with sync_playwright() as w:
         go("#community")
         assert "3,246" in text("#population")
         assert p.locator("#place option").count() == 835
+        assert ev("""communities.slice(1).every(c=>schoolNames(c).length && schoolNames(c).every(n=>
+            evidence.schools[n] && D.school.some(x=>x[0]===n)))""")
         assert p.locator("#townRows article").count() == 13
+        p.select_option("#place","16000US1355020")
+        assert "Newnan" in text("#population") and "43,437,467" in text("#placeRecords")
+        assert "Hogansville" not in text("#placeRecords") and "Tyler Technologies" in text("#townRows")
+        assert "Coweta County" in text("#placeRecords")
+        assert "place=16000US1355020" in p.url
+        p.locator(".place-heading .chips button").nth(1).click()
+        assert ev("document.activeElement.id") == "placeBody"
+        p.reload()
+        p.wait_for_function(READY)
+        assert p.input_value("#place") == "16000US1355020" and "Hogansville" not in text("#placeRecords")
+        p.locator('.tabs a[href^="#schools"]').click()
+        p.wait_for_selector("#results")
+        assert ev("items.map(x=>x[0])") == ["Coweta County"]
+        p.locator('.tabs a[href^="#local"]').click()
+        p.wait_for_selector("#townRows")
+        assert "Tyler Technologies" in text("#townRows")
+        p.locator('.tabs a[href^="#community"]').click()
+        p.wait_for_selector("#placeQuery")
         p.fill("#placeQuery", "Coweta")
         assert "Coweta County" in text("#population")
+        assert "202,771,803" in text("#placeRecords") and "Hogansville" not in text("#placeRecords")
+        assert p.locator("#townRows article").count() == 10
+        p.fill("#motionSearch", "nonezzz")
+        assert p.locator("#townRows article").count() == 0
+        p.fill("#placeQuery", "Grantville")
+        assert "Wi-Fi" in text("#townRows") and "Hogansville" not in text("#placeRecords")
+        p.fill("#placeQuery", "zznothing")
+        assert not text("#placeRecords") and "No place" in text("#population")
+        go("#community?place=16000US1304000")
+        assert "Atlanta Public Schools" in text("#placeRecords") and "994.6" in text("#placeRecords")
+        go("#statefinance?ref=6081:495")
+        assert ev("document.querySelectorAll('#fundList .funding').length") == 1
+        assert p.locator('#fundList a[href="#official?id=ga-governor"]').count() == 1
+        go("#rates")
+        assert p.locator("#page article").count() == 8 and p.locator("#page .profile").count() > 0
+        go("#audits")
+        assert p.locator("#auditList article:visible").count() == 19
+        p.fill("#auditQuery","2025-016")
+        assert p.locator("#auditList article:visible").count() == 1
         go("#official?id=ga-governor")
         assert "19 vetoed" in text("#s-score") and p.locator("#s-bills .row").count() == 19
         go("#unity?b=GA+House")
@@ -412,7 +451,7 @@ with sync_playwright() as w:
 
         # Ballot guide: ZIP search, side by side, one set of rows for everyone, no guessed identities.
         go("#elections?q=151")
-        p.get_by_role("link", name="Candidates side by side").first.click()
+        p.locator(".contest", has_text="Nov 3, 2026").get_by_role("link", name="Candidates side by side").click()
         p.wait_for_selector(".faceoff")
         assert "District 151" in text("main h2") and "went to a runoff" in text("main")
         go("#ballot")
@@ -577,6 +616,7 @@ with sync_playwright() as w:
         assert ev("P.l0.n === 'Leslie Burch' && current(P.l0) && !current(P.l1) && all.filter(p => p.b === 'Local' && current(p)).length > 420")
         go("#community?q=Appling+County")
         assert "per resident" in text("#population") and "BIG CONTRACTOR" in text("#population")
+        go("#schools")
         p.fill("#district", "baker")
         assert p.locator("#districts > div:visible").count() == 1 and "$15,000" in text("#districts > div:visible")
         go("#people?q=30230")
