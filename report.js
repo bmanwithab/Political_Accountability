@@ -2,6 +2,7 @@
 const shareRoot = document.documentElement.dataset.share || ""; // set by deploy/package.sh
 // A short address with a preview picture on the hosted site. Elsewhere, the dashboard's own address.
 function shareLink(p) {
+  if (!p) return location.href;
   if (shareRoot) return location.origin + shareRoot + (language.on ? "es/" : "") + p.id;
   return location.href.split(/[?#]/)[0] + (language.on ? "?lang=es" : "") + "#official?id=" + p.id;
 }
@@ -34,7 +35,7 @@ function reportPage() {
  <div class="tools">${btn("Print or save as PDF", "print()", "primary")}${btn("Save share image", "saveImage(this)")}${btn("Share", "share(this)")}</div>
  <div class="preview"><article class="sheet" aria-label="Report card">
  <header><b>Georgia Record</b><span>Records through ${recordDate()}</span></header>
- <div class="identity">${photo(p, true)}<div><h2>${esc(p.n)}</h2><p>${esc(seat(p))}</p><p>${esc(p.p || "Party not listed")}${status(p) ? ` · ${esc(status(p))}` : ""}</p></div></div>
+ <div class="identity">${photo(p, true)}<div><h2>${profile(p.id)}</h2><p>${esc(seat(p))}</p><p>${partyBadge(p.p)}${status(p) ? ` · ${esc(status(p))}` : ""}</p></div></div>
  ${facts.length ? `<div class="facts4">${facts.map(([label, value, detail, typical]) => `<div><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(detail)}</small>${typical ? `<small>${esc(typical)}</small>` : ""}</div>`).join("")}</div>` : ""}
  <div class="rows12">${groups.map(([name, rows]) => `<h3>${esc(name)}</h3><dl>${rows.map(([label, value, detail, off]) => `<div class="${off}"><dt>${label}</dt><dd>${value}</dd><dd>${detail}</dd></div>`).join("")}</dl>`).join("")}</div>
  ${picked.length ? `<h3>${key.length ? "Latest key votes" : "Latest final votes"}</h3>${key.length ? `<p class="rule">Final votes on bills and resolutions decided 60 to 40 or closer, newest first. The same rule applies to everyone.</p>` : ""}<div class="picked">${picked.map((v) => `<div>${pill(castBy(p, v))}<span class="what"><b>${esc(billOf(v))}</b> <span>${esc(voteTitle(v))}</span></span><small>${esc(outcome(v))} · ${day(v.t)}</small></div>`).join("")}</div>` : ""}

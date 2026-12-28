@@ -1,7 +1,7 @@
 FROM nginx:stable-alpine AS package
 WORKDIR /src
 COPY deploy/package.sh index.html app.js dashboard.js scorecard.js voice.js alerts.js findings.js changes.js check.js unity.js communities.js records.js live.js now.js billpages.js moneyvotes.js ballot.js ballot-data.js style.css part*.js ./
-COPY i18n.js es.js report.js ./
+COPY archive.js history.js i18n.js es.js report.js ./
 RUN sh package.sh /site
 # Tells the page that the /s/ addresses below exist.
 RUN sed -i 's|<html lang="en">|<html lang="en" data-share="/s/">|' /site/index.html && grep -q data-share /site/index.html
@@ -10,8 +10,8 @@ RUN sed -i 's|<html lang="en">|<html lang="en" data-share="/s/">|' /site/index.h
 FROM python:3.13-slim AS cards
 RUN pip install --no-cache-dir --disable-pip-version-check pillow==13.0.0
 WORKDIR /src
-COPY index.html app.js part*.js ./
-COPY deploy/cards.py deploy/fonts /cards/
+COPY index.html app.js archive.js part*.js ./
+COPY deploy/roster.py deploy/cards.py deploy/fonts /cards/
 RUN python /cards/cards.py . /s
 
 FROM nginx:stable-alpine

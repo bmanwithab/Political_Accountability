@@ -81,6 +81,17 @@ with sync_playwright() as w:
         # No member votes without a party for that session.
         assert ev("D.votes.every(v => Object.keys(v.v).every(id => P[id].h.some(h => parseInt(h[0]) === sessionStart(v) && h[1] === v.b)))")
 
+        # A service outage must not be described as zero published findings.
+        assert ev("""() => {
+          const original = findingsFailed;
+          findingsFailed = true;
+          const score = dashboard(P.M001208);
+          const report = readDashboard(P.M001208);
+          findingsFailed = original;
+          return score.includes('Reviewed promises could not be loaded') && !score.includes('not published any')
+            && JSON.stringify(report).includes('Reviewed promises could not be loaded')
+        }""")
+
         # Every single dashboard renders with the same section order and no template leaks.
         bad = ev("""() => { const order = ['score','votes','patterns','changes','voice','bills','orders','local','money','moneyvotes','election','background'], bad = [];
           for (const p of all) { state = {}; const html = dashboard(p).replace(/data:image[^"]+/g, ''),
@@ -89,7 +100,7 @@ with sync_playwright() as w:
             if (/undefined|NaN|\\[object|>null/.test(html)) bad.push(p.id + ' leak'); }
           return bad }""")
         assert not bad, bad[:10]
-        # The scorecard has the same rows in the same order for all 971 officials.
+        # The scorecard has the same rows in the same order for every official.
         rows = ev("""() => new Set(all.map(p => { state = {}; const html = dashboard(p);
           return [...html.slice(html.indexOf('id="s-score"'), html.indexOf('</section>', html.indexOf('id="s-score"'))).matchAll(/<dt>(.*?)<\\/dt>/g)]
             .map(m => m[1].replace('Bills signed and vetoed', 'Bills introduced and passed')).join('|') })).size""")
@@ -271,6 +282,51 @@ with sync_playwright() as w:
         assert ev("activePairs[0].k === 'W000790'")
         p.locator("#partners button").first.click()
         assert ev("eligible.length === activePairs[0].n")
+
+        # Every named filer links to a single dashboard in the current tab.
+        go("#trades")
+        assert ev("""D.trades.every(x => tradeRow(x).includes('#official?id='+x[1]+'"'))""")
+        filer = p.locator("#results .profile").first
+        assert filer.inner_text() == "Lucy McBath" and not filer.get_attribute("target")
+        assert p.locator("#results .links a").first.get_attribute("target") == "_blank"
+        filer.click()
+        p.wait_for_selector(".banner")
+        assert "Lucy McBath" in text("h1") and len(p.context.pages) == 1
+        go("#money?q=John+Lewis")
+        assert p.locator('#results h3 a[href="#official?id=L000287"]').count() >= 1
+        go("#elections?y=2018")
+        assert len(ev("items")) == 12
+        assert p.locator('#results a[href="#official?id=818"]').count() == 1
+        assert ev("D.elections.filter(recordedRace).every(x=>x[4].every(c=>!c[4] || contest(x).includes('#official?id='+c[4])))")
+        assert ev("""['Democratic','Republican','Independent','Nonpartisan',''].map(p=>partyBadge(p).split('affiliation ')[1].split('"')[0])""") == ["dem","rep","other","neutral","neutral"]
+        go("#people?b=GA+House&y=2017&q=Geoff+Duncan")
+        assert text("#count") == "1 result" and "District 26" in text("#results")
+        p.locator("#results .person").first.click()
+        p.wait_for_selector(".banner")
+        assert "Lieutenant Governor" in text(".banner") and "2017–2018" in text("#s-background")
+        assert p.locator('.peers a[href*="with=ga-lt-governor"]').count() == 1
+        go("#compare?id=ga-deal&with=ga-governor")
+        assert "Nathan Deal" in text(".cmp") and "Secretary of State" in text(".cmp")
+        assert not p.locator(".big-line").count() and "No shared" in text(".note")
+        assert ev("holder('ga-psc-5').n === 'Stan Wise' && !current(P['ga-psc-5']) && holder('ga-psc-5').terms.length === 2")
+        assert ev("all.filter(listed).every(p=>p.service.length && (p.b==='Local'||p.service.some(r=>r.start)))")
+        assert ev("""() => { const menu = comparisonOptions(0,"","","",[]); return all.filter(listed).every(p => menu.includes('value="'+p.id+'"')) }""")
+        go("#compare?id=O000174&with=W000790&y=2021")
+        assert ev("state.shared.length > 0 && state.shared.every(v => /^202[12]/.test(v.t))")
+        p.reload()
+        p.wait_for_selector(".big-line")
+        assert ev("pair.join() === 'O000174,W000790' && val('cmpyear') === '2021'")
+        p.select_option("#cmpyear", "2023")
+        assert "with=W000790" in p.url and "y=2023" in p.url
+        assert ev("state.shared.length && state.shared.every(v => /^202[34]/.test(v.t))")
+        p.locator(".cmp a[href^='#votes']").first.click()
+        p.wait_for_selector("#results .vote")
+        assert ev("items.every(v => /^202[34]/.test(v.t))")
+        go("#compare?id=judge-land&with=judge-bethel")
+        assert "Court of Appeals" in text(".cmp") and "Supreme Court" in text(".cmp")
+        assert ev("document.documentElement.scrollWidth <= innerWidth")
+        p.get_by_role("button", name="Start over").click()
+        p.wait_for_timeout(170)
 
         # Compare, saved records and local pages.
         go("#compare?b=US+Senate")

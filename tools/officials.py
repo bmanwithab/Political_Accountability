@@ -7,9 +7,13 @@ import base64
 import gzip
 import json
 import re
+import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / "deploy"))
+from roster import supplement
+
 target = root / "research/officials.json"
 
 
@@ -23,6 +27,7 @@ def officials():
     files = re.findall(r'src="(part\d+.js)"', (root / "index.html").read_text())
     packed = "".join((root / f).read_text().split('"')[1] for f in files)
     people = json.loads(gzip.decompress(base64.b64decode(packed)))["people"]
+    supplement(root, people)
     app = (root / "app.js").read_text()
     chambers, ballot, earlier = (table(app, n) for n in ("offices", "ballotNames", "earlierRecord"))
     rows = []

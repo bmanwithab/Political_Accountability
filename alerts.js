@@ -57,7 +57,7 @@ function seatPicker(options, chosen) {
   return `<div class="seats">${options
     .map(([s, share]) => {
       const people = seatPeople(s);
-      return `<label><input type="checkbox" name="seat" value="${esc(s)}" ${chosen.includes(s) ? "checked" : ""}><span>${people.length ? people.map((p) => `<b>${esc(p.n)}</b>`).join(", ") : "<b>No one listed right now</b>"}<small>${esc(seatTitle(s))}</small>${share == null || share >= 0.995 ? "" : `<small>${share < 0.01 ? "Covers under 1% of this ZIP code" : `Covers about ${Math.round(share * 100)}% of this ZIP code`}</small>`}</span></label>`;
+      return `<label><input type="checkbox" name="seat" value="${esc(s)}" ${chosen.includes(s) ? "checked" : ""}><span>${people.length ? people.map((p) => `<b>${profile(p.id)}</b>`).join(", ") : "<b>No one listed right now</b>"}<small>${esc(seatTitle(s))}</small>${share == null || share >= 0.995 ? "" : `<small>${share < 0.01 ? "Covers under 1% of this ZIP code" : `Covers about ${Math.round(share * 100)}% of this ZIP code`}</small>`}</span></label>`;
     })
     .join("")}</div>`;
 }

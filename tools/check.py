@@ -82,3 +82,27 @@ for block in sides:
 for number in re.findall(r'^  "((?:[HS][BR]) \d+)":', source, re.M) + re.findall(r'^  "2025-2026\|(.+?)":', source, re.M):
     assert number in r["bills"], number
 print("release checks passed")
+
+# The historical supplement must also work without an updater or a network.
+combined = {key: info.copy() for key, info in p.items()}
+archive = officials.supplement(root, combined)
+assert all(re.fullmatch(r"[a-zA-Z0-9-]+", k) for k in combined)
+assert set(archive["people"]) <= set(archive["terms"]) <= set(combined)
+for key, terms in archive["terms"].items():
+    for office, start, end, refs, note in terms:
+        assert 2017 <= start <= end <= 2026 and office and refs
+        for ref in refs:
+            url = archive["sources"][ref][1]
+            assert url.startswith("https://") and not re.search(r"\.(json|zip|csv)\b|github", url)
+assert all(k in p and p[k]["b"].startswith("US") for k in archive["fec"].values())
+assert not any(x[8] and x[1] in archive["fec"] and archive["fec"][x[1]] != x[8] for x in d["money"])
+contests = set()
+for date, office, district, total, candidates, source in archive["elections"]:
+    assert (date, office) not in contests
+    contests.add((date, office))
+    assert sum(c[2] for c in candidates) == total > 0
+    assert all(not c[4] or c[4] in combined for c in candidates)
+    assert all(c[3] == (c[2] * 2 > total) for c in candidates)
+    assert source == archive["sources"]["election"][1]
+assert len(contests) == 20
+print(f"Archive checked with {len(combined)} source IDs, {len(contests)} additional election contests")

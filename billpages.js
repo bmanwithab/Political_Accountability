@@ -159,3 +159,12 @@ for (const [id, who] of Object.entries({
   "SR 5": "People and agencies the Senate committee investigates.",
 }))
   (billPages["2025-2026|" + id] ??= {}).who ??= who;
+// Reviewed attributions from the quoted articles, scoped only to the bill pages above.
+const billSpeakers = {
+  "Bo Hatchett": "4984", "Chris Erwin": "4965", "Chuck Hufstetler": "838",
+  "Elena Parent": "768", "Jasmine Clark": "4953", "John Kennedy": "852",
+  "John King": "ga-insurance-commissioner", "Josh Bonner": "4893",
+  "Karla Drenner": "95", "Leesa Hagan": "5010", "Max Burns": "4979",
+  "Noel Williams Jr.": "4960", "Park Cannon": "4880", "Ruwa Romman": "5039",
+  "Scott Hilton": "4899", "Tanya Miller": "5029", "Will Wade": "4988",
+};

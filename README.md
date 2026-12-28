@@ -2,6 +2,14 @@
 
 Search Georgia offices, compare recorded votes and examine financial and local records. This independent static app includes an offline snapshot dated December 27, 2026. No account, API key, ads, analytics, external fonts or server database. External citations and GitHub correction drafts open only when selected.
 
+## Directory and comparisons
+
+See [SOURCES.md](SOURCES.md) for the complete source register, data refresh steps, limitations and recommendations. Use **Officials → Find** to browse by office, party and two-year period. ZIP lookups use current districts. **Compare by office** on a dashboard shows other people listed for that office or district number. Boundaries can change.
+
+**Officials → Compare** accepts current and former officials even without shared votes. For example, `/#compare?id=818&with=ga-lt-governor` compares two lieutenant governors and their separate legislative records. The period applies to roll calls, election dates, two-year FEC cycles and transactions. Office history shows the recorded spans that intersect it. A chamber selector narrows the choices. Only shared yea or nay votes count toward agreement. A comparison link contains public IDs and an optional period. It never includes personal votes or saved lists.
+
+The 2017–2026 directory includes Georgia legislators, statewide executive and commission seats, both appellate courts, Georgia’s members of Congress and partial local coverage. Party labels refer to the listed office and period. Missing terms, dates or records remain explicitly unavailable. Links on verified names open the relevant dashboard in the same tab. The archive keeps the three additional statewide election files separate from the 2026 ZIP ballot guide.
+
 ## Coolify
 
 Choose the GitHub repository and main branch, Dockerfile build pack, root directory and container port **80**. Health check path is `/`. The site itself needs no database, PHP runtime, build variables or persistent volume. Set the optional `RESEARCH_URL` variable to show findings approved in the [research service](research/README.md). Set `VOICE_URL` only to open constituent voting. The Dockerfile copies only the browser application and public data. The repository does not configure hosting, DNS or a domain.
@@ -78,7 +86,7 @@ A rebuilt interface for public use. The data snapshot and the participation form
 - AI-written summaries of 65 Georgia measures with close votes are in tools/explanations.json. They use only the official title and abstract and are labeled wherever they appear.
 - The election page makes a calendar reminder in the browser. Report a correction lists the corrections already made.
 - Search accepts names in any order, ballot names such as Buddy Carter, places, ZIP and ZIP+4. ZIP results list the most likely district first with its share of the ZIP.
-- Yea is always pine and nay is always gold. Parties are listed alphabetically and never color-coded.
+- Yea is always pine and nay is always gold. Party labels use blue for Democratic, red for Republican, purple for independents and identified minor parties, and gray for nonpartisan or unavailable affiliations.
 - Filters are kept in the address, and Back returns to the same list and closes an open roll call.
 
 Data handling fixed in this release:
@@ -114,11 +122,11 @@ Try ZIP 30230, then verify your exact district using the state link. Search HB 9
 |---|---|---|
 | State votes | 6,913 roll calls | Five regular biennia from 2017 and the 2026 special session. VoteGA passage data, not every procedural action |
 | Congress | 9,093 roll calls | Georgia delegation, 2017–December 21, 2026 |
-| Directory | 971 listings including historical offices and local seats, 291 portraits | Includes 264 state and federal roster listings. Local directory is partial. Entries are not unique persons |
+| Directory | 1,024 source IDs, 1,019 directory entries, 291 portraits | 480 Georgia state, 31 federal and 508 local entries after five reviewed cross-ID joins. Local directory is partial |
 | Legislation | 5,480 Georgia bills and resolutions | 2025–26 regular session. Appropriations search links to spending records |
 | Finance | 659 Georgia federal candidate summaries and 3,476 transaction rows | FEC cycles 2018–26. Partial stock coverage for five filers. Richard McCormick retrieval failed upstream |
 | Local | 1,703 keyword matches and 180 school districts | Selected published meetings. Troup school board, county commission and Hogansville council listings supplement VoteGA |
-| Other | 3,908 executive orders and 275 contests | 2020–26 orders, 2026 general and runoff results |
+| Other | 3,908 executive orders and 295 contests | 2020–26 orders, 275 contests from 2026 plus 20 statewide contests from 2018 and 2022 |
 
 Counts reflect the available sources, which have different cutoffs. Missing records do not imply a zero, absence or wrongdoing. ZIPs use 2023 plans and can span districts. Profile party and seat use the latest available listing, while motion details use the session roster. The homepage lists four statewide offices and both US Senate seats by office. Listings are alphabetized by displayed name. All parties use the same filters, calculations and visual treatment.
 

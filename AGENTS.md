@@ -1,6 +1,6 @@
 # Georgia Record | Instructions for repository agents
 
-Applies to the entire repository. Read this file and README.md before editing. Check the working tree, current branch and latest remote changes. Preserve unrelated work. Follow the owner’s requested branch and deployment scope. The owner currently handles Coolify deployment.
+Applies to the entire repository. Read this file, README.md and [SOURCES.md](SOURCES.md) before editing. Check the working tree, current branch and latest remote changes. Preserve unrelated work. Follow the owner’s requested branch and deployment scope. The owner currently handles Coolify deployment.
 
 ## Start here
 
@@ -20,6 +20,9 @@ Open [the local overview](http://127.0.0.1:8000/). Try ZIP 30230, [an official d
 | --- | --- |
 | index.html and style.css | Page shell, navigation, script order and responsive layout |
 | app.js | Snapshot loading, hash routes, search, votes, comparisons, sources and browser preferences |
+| archive.js and history.js | Supplemental office histories, ID joins, election records, same-office comparisons and readable profile links |
+| tools/archive_elections.py and deploy/roster.py | Verify 159 county summaries and share one official roster between research and preview builds |
+| SOURCES.md | Source register, current gaps, licensing notes and proposed data additions |
 | dashboard.js | Per-official dashboard sections, score formulas and chamber medians |
 | scorecard.js | Scorecard rows, issue matching, spending votes, election reminder and corrections log |
 | i18n.js and es.js | Spanish. i18n.js translates the finished page, es.js holds the text |
@@ -61,7 +64,10 @@ Keep stable IDs and hash routes working across refreshes. A local seat index may
 - Use the same eligibility, ordering, labels and visual treatment for every party. Report inconvenient findings as faithfully as favorable ones. Separate facts, official claims, estimates and interpretation.
 - Keep personal choices, stars and comparisons local to the browser. Preserve or migrate the ga-record-1 storage format. Never send them to the voting service or publish them as district polling. Do not introduce tracking, expose secrets or commit the raw cache.
 
-- Lead each dashboard with what matters most to a constituent. Keep the section order in dashboard.js identical for everyone. Use neutral colors only: yea is pine, nay is gold, and no party gets a color. List parties alphabetically.
+- Lead each dashboard with what matters most to a constituent. Keep the section order in dashboard.js identical for everyone. Use `partyBadge` with visible text. Democratic is blue, Republican is red, independent and identified minor parties are purple, and nonpartisan or missing affiliations are gray. Keep yea pine and nay gold for everyone. List parties alphabetically.
+- Link named officials using `profile(id, label)` in data rows. Scope reviewed identity joins to the exact dataset. Do not match arbitrary names in articles, documents, personal contributions or reader input. Do not nest links in buttons or anchors.
+- The two comparison selectors must reach every listed person, including former officials. Filter session, chamber, district and party together. Count agreement only for the same shared binary roll calls and show unavailable for no overlap. Never attach legislative scores to executive or judicial service.
+- Update `SOURCES.md` with every source change. Rebuild `research/officials.json` with `python tools/officials.py` when `archive.people` changes. Run `python tools/check.py` and test the packaged site, both languages, offline file and a direct two-person URL. Preview Docker builds require archive.js and deploy/roster.py.
 - Key votes follow one mechanical rule in `isKey`. Never hand-pick votes for an official.
 - `earlierRecord` in app.js joins two source records for one person. Add entries only after confirming identity in a public source.
 
@@ -155,7 +161,7 @@ For handoff, report the branch and commit, changes, checks run, gaps and deploym
 - Never add a verdict, rating or score to a claim search, and never print the claim as a heading or page title, because anyone can share a link with any text in it.
 - Never call an opposite vote a flip-flop or a change of mind. Keep the three kinds in changes.js apart and show a source for each side. A pair of statements needs the review described in research/README.md.
 - Entries in `sameTopic` in check.js must be neutral. Include the terms each side uses.
-- Ballot guide: list only candidates on an official list. Same rows, same questions and same due date for everyone in a race. Never edit, summarize or rank answers. Link a candidate to a dashboard only by source ID or a confirmed entry in `KNOWN` in tools/ballot.py. Never contact a candidate. The owner approves the questions and sends the links.
+- Ballot guide: list only candidates on an official list. Same rows, same questions and same due date for everyone in a race. Never edit, summarize or rank answers. Link a candidate to a dashboard only by source ID or a confirmed entry in `KNOWN` in tools/ballot.py or `RACES` in tools/archive_elections.py for the specified contest. Never contact a candidate. The owner approves the questions and sends the links.
 - Run `python ballot/test_ballot.py` after changing ballot/ or ballot.js.
 - In billpages.js, quote supporters and opponents in their exact words from a page you opened, with the same number from each side. If you can only find one side, add neither. Costs come only from official fiscal notes.
 - Georgia bill numbers restart every two years. Always pair a bill number with its session.
