@@ -167,7 +167,7 @@ function nowPage() {
    !sessions
      ? waiting
      : own.length
-       ? `${who ? `<div class="note">Showing bills sponsored by <b>${esc(who.n)}</b>. ${pageLink("now", "Show everyone’s")}</div>` : ""}<div class="filters"><label class="field grow"><span>Search</span><input id="nq" type="search" value="${esc(args.get("q") || "")}" placeholder="Bill number or topic" oninput="drawNow(12)"></label>${pick("nk", "Status", [["", "Any status"], ...Object.entries(kinds).filter(([k]) => own.some((b) => b.kind === k))], args.get("s") || "", "drawNow(12)")}${pick("ni", "Issue", [["", "All issues"], ...issues.map(([k, n]) => [k, n])], args.get("i") || "", "drawNow(12)")}</div><div class="count"><b id="ncount" role="status"></b></div><div id="nlist"></div>${cite("Georgia General Assembly via VoteGA")}`
+       ? `${who ? `<div class="note">Showing bills sponsored by <b>${profile(who.id)}</b>. ${pageLink("now", "Show everyone’s")}</div>` : ""}<div class="filters"><label class="field grow"><span>Search</span><input id="nq" type="search" value="${esc(args.get("q") || "")}" placeholder="Bill number or topic" oninput="drawNow(12)"></label>${pick("nk", "Status", [["", "Any status"], ...Object.entries(kinds).filter(([k]) => own.some((b) => b.kind === k))], args.get("s") || "", "drawNow(12)")}${pick("ni", "Issue", [["", "All issues"], ...issues.map(([k, n]) => [k, n])], args.get("i") || "", "drawNow(12)")}</div><div class="count"><b id="ncount" role="status"></b></div><div id="nlist"></div>${cite("Georgia General Assembly via VoteGA")}`
        : note("Bills from the new session appear here after the site’s daily update.")
  }<p>${pageLink("bills", "Bills from the 2025–26 session")}</p></section>`;
 }
@@ -200,7 +200,7 @@ function nowTeaser() {
 const localPlace = (t) => /^([^;]*\b(?:County|City of|Town of)\b[^;]*);/.exec(t)?.[1].replace(/^(.*), (City|Town) of$/, "$2 of $1");
 function sideList(title, rows) {
   return `<div><h3>${title}</h3>${rows
-    .map(([q, who, role, source, when, url]) => `<blockquote><p>“${esc(q)}”</p><footer><b>${esc(who)}</b><span>${esc(role)}</span>${link(url, source + (when ? ", " + day(when) : ""))}</footer></blockquote>`)
+    .map(([q, who, role, source, when, url]) => `<blockquote><p>“${esc(q)}”</p><footer><b>${profile(billSpeakers[who],who)}</b><span>${esc(role)}</span>${link(url, source + (when ? ", " + day(when) : ""))}</footer></blockquote>`)
     .join("")}</div>`;
 }
 function billPage() {

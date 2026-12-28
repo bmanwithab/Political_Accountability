@@ -17,6 +17,7 @@ import re
 import sys
 from pathlib import Path
 
+from roster import supplement
 from PIL import Image, ImageDraw, ImageFont
 
 source, out = Path(sys.argv[1]), Path(sys.argv[2])
@@ -167,6 +168,7 @@ def load():
     parts = re.findall(r'src="(part\d+\.js)"', (source / "index.html").read_text())
     packed = "".join((source / f).read_text().split('"')[1] for f in parts)
     data = json.loads(gzip.decompress(base64.b64decode(packed)))
+    supplement(source, data["people"])
     # The names voters see on the ballot are kept in app.js.
     block = re.search(r"const ballotNames = \{(.*?)\n\};", (source / "app.js").read_text(), re.S)[1]
     for key, name in re.findall(r'^\s*"?([\w-]+)"?: "(.*)",$', block, re.M):

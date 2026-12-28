@@ -31,13 +31,13 @@ function pastContest(x) {
     date: x[0],
     federal: /^U\.?S/.test(x[1]),
     source: x[5],
-    sourceName: "Georgia Secretary of State results, through VoteGA",
+    sourceName: recordedRace(x) ? "Georgia Secretary of State" : "Georgia Secretary of State results, through VoteGA",
     total: x[3],
     runoff: !x[4].some((c) => c[3]) && x[4].length > 1,
     past: true,
     questions: [],
     candidates: x[4]
-      .map(([name, party, votes, won]) => ({ name, party, votes, won, ...ballotData.past[pastKey(x) + "|" + name] }))
+      .map(([name, party, votes, won]) => ({ name, party, votes, won, id: candidateId(x, name), ...ballotData.past[pastKey(x) + "|" + name] }))
       .sort(bySurname),
   };
 }
@@ -81,10 +81,10 @@ function sideBySide(contest) {
   // Photos appear only when we have one for everybody, so nobody looks more official than an opponent.
   const photos = a.every((c) => D.pics[c.id]);
   const line = (title, cell) =>
-    `<section class="faceoff"><h3>${title}</h3><div class="cells">${a.map((c) => `<div><b class="nm" translate="no">${esc(c.name)}</b><div>${cell(c)}</div></div>`).join("")}</div></section>`;
-  const party = (c) => esc(partyName(c.party) || "No party on this ballot");
+    `<section class="faceoff"><h3>${title}</h3><div class="cells">${a.map((c) => `<div><b class="nm" translate="no">${profile(c.id,c.name)}</b><div>${cell(c)}</div></div>`).join("")}</div></section>`;
+  const party = (c) => partyBadge(c.party, partyName(c.party) || "No party on this ballot");
   return `<div class="faces" style="--n:${Math.min(a.length, 4)}"><div class="cells names">${a
-    .map((c) => `<div>${photos ? photo(P[c.id]) : ""}<h2 translate="no">${esc(c.name)}</h2><p>${party(c)}${c.inc ? " · Incumbent" : ""}${c.out ? " · Withdrew" : ""}</p>${contest.past ? `<p>${c.votes == null ? "Votes not reported" : `<b>${num(c.votes)} votes</b>${contest.total ? ` (${ratio(c.votes, contest.total)})` : ""}`}${c.won ? " " + tag("Winner") : ""}</p>` : ""}</div>`)
+    .map((c) => `<div>${photos ? photo(P[c.id]) : ""}<h2 translate="no">${profile(c.id,c.name)}</h2><p>${party(c)}${c.inc ? " · Incumbent" : ""}${c.out ? " · Withdrew" : ""}</p>${contest.past ? `<p>${c.votes == null ? "Votes not reported" : `<b>${num(c.votes)} votes</b>${contest.total ? ` (${ratio(c.votes, contest.total)})` : ""}`}${c.won ? " " + tag("Winner") : ""}</p>` : ""}</div>`)
     .join("")}</div>
  ${contest.questions.map((q, i) => line(esc(q), (c) => answerCell(c, contest, i))).join("")}
  ${line("Voting record", recordCell)}
@@ -155,13 +155,13 @@ const pastDoors = (list, q) =>
   `<div class="doors">${list
     .map(([x, share]) => {
       const n = [...x[4]].map((c) => c[0]).sort((a, b) => bySurname({ name: a }, { name: b }));
-      return contestDoor(pastKey(x), officeName(x), `${x[0] === "2026-12-01" ? "Runoff. " : ""}<span translate="no">${esc(n.join(", "))}</span>${share == null || share >= 0.995 ? "" : `<br>Covers about ${Math.round(share * 100)}% of this ZIP code`}`, q);
+      return `<div class="ballot-door">${contestDoor(pastKey(x), officeName(x), `${x[0] === "2026-12-01" ? "Runoff. " : ""}${share == null || share >= 0.995 ? "" : `Covers about ${Math.round(share * 100)}% of this ZIP code`}`, q)}<span translate="no">${n.map((name) => profile(candidateId(x, name),name)).join(", ")}</span></div>`;
     })
     .join("")}</div>`;
 function pastBallot(zip, z) {
   const kinds = { "U.S. House": "usHouse", "Georgia State Senate": "stateSenate", "Georgia House of Representatives": "stateHouse" };
   const list = D.elections
-    .filter((x) => !isMeasure(x))
+    .filter((x) => !recordedRace(x) && !isMeasure(x))
     .map((x) => (statewideRace(x) ? [x] : [x, z[kinds[x[1]]]?.find((d) => String(d.district) === String(x[2]))?.share || 0]))
     .filter(([, share]) => share === undefined || share >= 0.01);
   const order = Object.keys(kinds);

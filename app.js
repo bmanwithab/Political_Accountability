@@ -21,7 +21,7 @@ const pages = {
   trades: "Stock trades",
   ethics: "Disclosures and lobbying",
   ballot: "Ballot guide",
-  elections: "2026 election results",
+  elections: "Election results",
   community: "Community and local spending",
   local: "Local meeting records",
   schools: "School districts",
@@ -60,7 +60,7 @@ const shortNames = {
   trades: "Stock trades",
   ethics: "Disclosures",
   ballot: "Ballot guide",
-  elections: "2026 results",
+  elections: "Results",
   community: "Community",
   local: "Meetings",
   schools: "Schools",
@@ -154,6 +154,7 @@ const link = (u, n) =>
     ? `<a class="source" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}<span class="ext" aria-hidden="true"> ↗</span></a>`
     : "";
 function pageLink(route, label, params = {}, cls = "source") {
+  if (route === "official" && params.id) params = { ...params, id: primaryId(params.id) };
   const q = new URLSearchParams(params).toString();
   return `<a href="#${esc(route + (q ? "?" + q : ""))}" class="${cls}">${esc(label)}</a>`;
 }
@@ -366,15 +367,15 @@ function photo(p, big = false) {
 const current = (p) =>
   (p.b === "Local" && p.s !== "Historical") || !p.s || p.s === "Suspended" || p.s === "Incoming";
 const status = (p) =>
-  p.s === "Historical" ? "Former member" : p.s === "Listed" ? "" : p.s;
+  p.s === "Historical" ? (p.b === "Statewide" ? "Former official" : "Former member") : p.s === "Listed" ? "" : p.s;
 function seat(p) {
   if (p.b === "Statewide")
     return p.d.replace(/Commission - District/, "Commission, District");
   if (p.b === "Local") return p.d.trim().replace(" · ", ", ");
   return offices[p.b] + (p.d ? ", District " + p.d : "");
 }
-const card = (p, extra = "") =>
-  `<a class="person" href="#official?id=${p.id}">${photo(p)}<span class="who"><b>${esc(p.n)}</b><span>${esc(seat(p))}</span><small>${esc([p.p || "Party not listed", status(p)].filter(Boolean).join(" · "))}${stars.includes(p.id) ? " · Saved" : ""}</small>${extra ? `<small class="share">${esc(extra)}</small>` : ""}</span></a>`;
+const card = (p, extra = "", display = p) =>
+  `<a class="person" href="#official?id=${p.id}">${photo(p)}<span class="who"><b>${esc(p.n)}</b><span>${esc(seat(display))}</span><small>${partyBadge(display === p ? p.p : display.party)}${status(p) ? " · " + esc(status(p)) : ""}${stars.includes(p.id) ? " · Saved" : ""}</small>${extra ? `<small class="share">${esc(extra)}</small>` : ""}</span></a>`;
 const grid = (a) => `<div class="people">${a.map((p) => card(p)).join("")}</div>`;
 
 /* Search box with suggestions. Used in the header, on the home page and in empty states. */
@@ -512,7 +513,7 @@ const billOf = (v) =>
 const pill = (c) =>
   `<span class="pill ${binary(c) ? c : "O"}">${esc(names[c] || "No record")}</span>`;
 function splitBar(label, yes, total) {
-  return `<div class="psplit"><span>${label}</span>${total ? `<i role="img" aria-label="${label}: ${yes} yea, ${total - yes} nay"><b style="flex:${yes}"></b><u style="flex:${total - yes}"></u></i><small>${num(yes)} yea, ${num(total - yes)} nay</small>` : "<small>No yea or nay votes</small>"}</div>`;
+  return `<div class="psplit"><span>${partyBadge(({Democrats:"Democratic",Republicans:"Republican"})[label],label)}</span>${total ? `<i role="img" aria-label="${label}: ${yes} yea, ${total - yes} nay"><b style="flex:${yes}"></b><u style="flex:${total - yes}"></u></i><small>${num(yes)} yea, ${num(total - yes)} nay</small>` : "<small>No yea or nay votes</small>"}</div>`;
 }
 // Parties always appear in alphabetical order with the same two vote colors.
 function partySplit(v) {
@@ -541,8 +542,8 @@ function home() {
   const latest = ["US Senate", "US House", "GA Senate", "GA House"].map((b) =>
     D.votes.find((v) => v.b === b && isFinal(v)),
   );
-  return `<section class="hero"><div class="wrap"><div><h1>See how your Georgia officials voted.</h1><p>Enter your ZIP code to find who represents you. Each official has one page with the votes, bills, money and election results we have on record, linked to the source.</p>
- <form class="finder" role="search"></form><p class="try">Try ${pageLink("people", "30303", { q: "30303" }, "")} or ${pageLink("people", "31401", { q: "31401" }, "")}</p></div>${art}</div></section>
+  return `<section class="hero"><div class="wrap"><div><h1>Follow Georgia’s public officials.</h1><p>Find your representatives by ZIP code or search by name. Compare votes, campaign money and election results since 2017. Open the original records behind the numbers.</p>
+ <form class="finder" role="search"></form><p class="try">${pageLink("compare","Compare two officials",{},"")} · ${pageLink("people","Browse former officials",{b:"former"},"")}</p></div>${art}</div></section>
  <div class="wrap">
  ${saved.length ? `<section><div class="head"><h2>Your saved officials</h2>${pageLink("my", "Manage saved")}</div>${grid(saved)}</section>` : ""}
  ${nowTeaser()}
@@ -563,7 +564,7 @@ function home() {
  ]
    .map(([k, t, s]) => `<a href="#${k}"><b>${t}</b><span>${s}</span></a>`)
    .join("")}</div></section>
- <section class="fair"><h2>The same rules for everyone</h2><div><p><b>One layout.</b> Every official’s page uses the same order and the same formulas. A section appears whenever we hold records for it.</p><p><b>One score, one meaning.</b> The overall score is voting participation. Everything else is shown as plain counts. We don’t rate, endorse or predict.</p><p><b>Neutral colors.</b> Yea and nay each have one color for both parties. Lists are alphabetical.</p><p><b>Gaps are stated.</b> When a record is missing we say so. Missing never means zero or wrongdoing.</p></div>${pageLink("sources", "Read how we count")}</section></div>`;
+ <section class="fair"><h2>The same rules for everyone</h2><div><p><b>One layout.</b> Every official’s page uses the same order and the same formulas. A section appears whenever we hold records for it.</p><p><b>One score, one meaning.</b> The overall score is voting participation. Everything else is shown as plain counts. We don’t rate, endorse or predict.</p><p><b>Party and vote colors.</b> Blue means Democratic, red Republican and purple independent or another listed party. Vote colors always mean the same thing.</p><p><b>Gaps are stated.</b> When a record is missing we say so. Missing never means zero or wrongdoing.</p></div>${pageLink("sources", "Read how we count")}</section></div>`;
 }
 function startHome() {
   const target = $("agree");
@@ -594,15 +595,15 @@ const legend = (a) =>
 
 /* Searchable lists */
 const lists = {
-  people: "Current state and federal officials are listed first. Type a name, office, city or county, or enter a ZIP code.",
+  people: "Find current and former officials by name, office or district. Select a period to see who served then. ZIP codes show current representation only.",
   votes: "Each roll call counts once. One vote can cover several bills, so open it to read the motion.",
   bills: "Bills and resolutions from Georgia’s 2025–26 regular session, including many that never reached a floor vote.",
   money: "Reports to the Federal Election Commission by Georgia candidates for Congress, including those who lost. Totals include transfers and loans.",
-  trades: "Reported by five Georgia members of Congress in our source. Records for Rich McCormick could not be retrieved. Trades may belong to a spouse or child, and a report alone is not evidence of misconduct.",
+  get trades() { return `Our source lists five Georgia members of Congress. Reports were unavailable for ${profile("M001218")}. Trades may belong to a spouse or child. A filing alone does not establish misconduct.`; },
   local: "Agendas and minutes that mention selected topics. A mention does not mean a policy was adopted.",
   orders: "Governor’s executive orders since 2020.",
   schools: "Every Georgia school district. Board member listings currently cover Troup County only.",
-  elections: "Certified results from November 3 and December 1, 2026. Winners may not have taken office yet.",
+  elections: "Statewide races from 2018 and 2022, plus the 2026 general election and runoff. Winners may not have taken office yet.",
   budget: "Georgia budget measures from 2025–26. These authorize spending. They do not show what was actually paid.",
 };
 const placeholders = {
@@ -635,9 +636,9 @@ function listPage() {
   if (p === "people")
     filters =
       pick("body", "Show", [
-        ["", "Current state and federal"],
+        ["", "Current or selected period"],
         ...officeOrder.map((b) => [b, b === "Local" ? "Local offices" : offices[b]]),
-        ["former", "Former members"],
+        ["former", "Former officials"],
         ["all", "Everyone"],
       ], a("b")) +
       pick("party", "Party", [
@@ -647,7 +648,7 @@ function listPage() {
         "Nonpartisan",
         "Republican",
         ["Unlisted", "Not listed"],
-      ], a("p"));
+      ], a("p")) + pick("year", "Period", periodOptions(), a("y"));
   if (p === "votes")
     filters =
       pick("body", "Chamber", [
@@ -682,11 +683,12 @@ function listPage() {
       ["Georgia State Senate", "Georgia Senate"],
       ["Georgia House of Representatives", "Georgia House"],
       ["District Attorney", "District attorneys"],
-    ], a("r"));
+    ], a("r")) + pick("year", "Year", [["", "All years"], "2026", "2022", "2018"], a("y"));
   if (["votes", "orders", "trades", "money", "local"].includes(p))
     filters += pick("year", p === "money" ? "Election cycle" : "Year", [
       ["", p === "money" ? "All cycles" : "All years"],
       ...(p === "votes" ? [["2025–26", "2025–26 session"]] : []),
+      ...(["votes","trades"].includes(p) ? periodOptions().slice(1).map(([,t]) => [t,t]) : []),
       ...years.filter((y) => p !== "money" || +y % 2 === 0),
     ], a("y"));
   const aside = {
@@ -698,7 +700,7 @@ function listPage() {
     local: pageLink("community", "Community and local spending"),
   }[p];
   $("page").innerHTML = `<p class="lead">${lists[p]} ${aside || ""}</p>${p === "elections" ? reminderBox() : ""}
- ${official ? `<div class="note">Showing records for <b>${esc(official.n)}</b>. ${pageLink("official", "Back to dashboard", { id: scope })} ${pageLink(p, "Show everyone")}</div>` : ""}
+ ${official ? `<div class="note">Showing records for <b>${profile(scope)}</b>. ${pageLink(p, "Show everyone")}</div>` : ""}
  <div class="filters"><label class="field grow"><span>Search</span><input id="q" type="search" value="${esc(a("q"))}" placeholder="${placeholders[p]}" oninput="query()"></label>${filters}</div>
  <div id="hint"></div><div class="count"><b id="count" role="status"></b>${pageLink(p, "Clear all filters", {}, "")}</div><div id="results"></div><div id="next"></div>`;
   const keep = limit;
@@ -708,6 +710,7 @@ function listPage() {
     draw();
   }
 }
+const inDateRange = (date, y) => y.includes("–") ? +date.slice(0,4) >= parseInt(y) && +date.slice(0,4) <= parseInt(y)+1 : date.startsWith(y);
 const usBill = /^(hb|sb|hr|sr|s|hres|sres|hjres|sjres|hconres|sconres)\d+(ex)?$/;
 function query() {
   const raw = val("q").trim(),
@@ -745,24 +748,24 @@ function query() {
             .filter((g) => g[1].length)
         : [];
       items = state.groups.flatMap((g) => g[1]);
+      if (y || b === "former") {
+        hint = note("ZIP lookup uses current districts only. Clear the ZIP to browse past offices or search by name.");
+        items = state.groups = [];
+      }
     } else {
       const pool = q ? findPeople(raw) : all.filter(listed);
-      items = pool.filter(
-        (p) =>
-          ok(p) &&
-          (b === "all" || (b === "" && q)
-            ? true
-            : b === ""
-              ? p.b !== "Local" && current(p)
-              : b === "former"
-                ? !current(p)
-                : p.b === b && current(p)),
-      );
+      items = pool.filter((p) => {
+        if (!b && !q && !y) return p.b !== "Local" && current(p) && ok(p);
+        if (b === "former" && current(p)) return false;
+        return !!serviceFilter(p, b, y, party);
+      });
+      if (y || b === "former" || officeOrder.includes(b) && b !== "Local")
+        hint = note("Dates show recorded service within 2017–2026. A session can include a partial term. District lines can change.");
     }
   } else if (route === "votes") {
     const vs = D.votes.filter(
       (v) =>
-        (!y || (y === "2025–26" ? v.k === "2025-2026" || v.k === "119" : v.t.startsWith(y))) &&
+        (!y || (y === "2025–26" ? v.k === "2025-2026" || v.k === "119" : inDateRange(v.t,y))) &&
         (!b || b === v.b || (b === "GA chambers" && v.b.startsWith("GA"))) &&
         (!scope || castBy(P[scope], v)) &&
         (!kind || (kind === "final" ? isFinal(v) : kind === "key" ? isKey(v) : kind === "spending" ? isSpending(v) : guide(v)[3] === "nominee")) &&
@@ -794,7 +797,7 @@ function query() {
         if (route === "elections") {
           const r = val("race");
           return (
-            (!r || (r === "state" ? !/House|State Senate|District Attorney/.test(x[1]) : x[1].startsWith(r))) &&
+            x[0].startsWith(y) && (!r || (r === "state" ? !/House|State Senate|District Attorney/.test(x[1]) : x[1].startsWith(r))) &&
             match(x[1].replace("PSC", "PSC Public Service Commission"), x[2] ? "district " + x[2] : "", x[4].map((c) => c[0]).join(" "))
           );
         }
@@ -830,15 +833,19 @@ function draw() {
           )
           .join("")
       : route === "people"
-        ? grid(items.slice(0, limit))
+        ? `<div class="people">${items.slice(0, limit).map((p) => {
+            const display = serviceFilter(p,val("body"),val("year"),val("party")) || p;
+            const dates = display === p ? "" : serviceDates(p.service.filter((r) => r.b === display.b && r.d === display.d && r.party === display.party));
+            return card(p,dates,display);
+          }).join("")}</div>`
         : `<div class="${route === "votes" ? "votes" : "rows"}">${items.slice(0, limit).map(record).join("")}</div>`;
   $("next").innerHTML =
     !state.groups && items.length > limit
       ? btn(`Show more (${num(items.length - limit)} left)`, "limit+=24;draw()", "wide")
       : "";
 }
-const row = (when, title, body, action = "") =>
-  `<article class="row"><div class="when">${esc(when)}</div><div class="what"><h3>${esc(title)}</h3>${body ? `<div class="meta">${body}</div>` : ""}${action ? `<div class="links">${action}</div>` : ""}</div></article>`;
+const row = (when, title, body, action = "", officialId = "", mentions = []) =>
+  `<article class="row"><div class="when">${esc(when)}</div><div class="what"><h3>${mentions.reduce((html,id) => html.replace(esc(P[id].n), () => profile(id)),profile(officialId,title))}</h3>${body ? `<div class="meta">${body}</div>` : ""}${action ? `<div class="links">${action}</div>` : ""}</div></article>`;
 const billRow = (x) =>
   row(
     day(x[3]),
@@ -857,19 +864,19 @@ const moneyRow = (x) =>
   row(
     x[0] + " cycle",
     x[2] + (x[1][0] === "S" ? " (Senate campaign)" : " (House campaign)"),
-    `<span class="facts"><span><b>${usd(x[4])}</b> raised</span><span><b>${usd(x[5])}</b> spent</span><span><b>${usd(x[6])}</b> from individuals</span></span>Party on file: ${esc(x[3])} · Reports through ${fecDay(x[7])}`,
-    link(`https://www.fec.gov/data/candidate/${x[1]}/?cycle=${x[0]}`, "FEC report") +
-      (P[x[8]] && route !== "official" ? pageLink("official", P[x[8]].n + " dashboard", { id: x[8] }) : ""),
+    `<span class="facts"><span><b>${usd(x[4])}</b> raised</span><span><b>${usd(x[5])}</b> spent</span><span><b>${usd(x[6])}</b> from individuals</span></span>Party on file: ${partyBadge(x[3])} · Reports through ${fecDay(x[7])}`,
+    link(`https://www.fec.gov/data/candidate/${x[1]}/?cycle=${x[0]}`, "FEC report"),
+    x[8],
   );
 const tradeRow = (x) =>
   row(
     day(x[0]),
     (x[3] || x[2] || "Unnamed asset") + (x[2] && x[3] ? ` (${x[2]})` : ""),
-    `<b>${esc(x[4])}</b>, ${esc(x[5])}. ${route !== "official" ? esc(P[x[1]].n) + ". " : ""}Owner: ${esc(x[6] || "not stated")}. Filed ${day(x[8])}.`,
+    `<b>${esc(x[4])}</b>, ${esc(x[5])}. ${route !== "official" ? tradeMember(x) + ". " : ""}Owner: ${esc(x[6] === "SP" ? "spouse" : x[6] || "not stated")}. Filed ${day(x[8])}.`,
     link(x[7], "Original filing"),
   );
 const orderRow = (x) =>
-  row(day(x[0]), x[3], `${tag(x[4])} Order ${esc(x[2])} · ${esc(x[1])}`, link(x[5], "Signed order"));
+  row(day(x[0]), x[3], `${tag(x[4])} Order ${esc(x[2])} · ${profile(x[1] === "Brian P. Kemp" ? "ga-governor" : "", x[1])}`, link(x[5], "Signed order"));
 const meetRow = (x) =>
   row(day(x[0]), `${x[1]}: ${topics[x[3]] || x[3]}`, `${esc(x[2])} · Mentions ${esc(x[4].join(", "))}`, link(x[5], "Meeting document"));
 function contest(x) {
@@ -878,9 +885,9 @@ function contest(x) {
   return `<article class="contest"><h3>${esc(office.replace("US Senate", "U.S. Senate").replace("PSC - ", "Public Service Commission, ") + (district && !/District \d/.test(office) ? ", District " + district : ""))}</h3><div class="meta">${day(when)}${total ? " · " + num(total) + " votes" : ""}${people.length === 1 ? " · One candidate" : ""}</div>${people
     .map(
       ([n, p, v, w]) =>
-        `<div class="cand ${w ? "won" : ""}"><span>${esc(n)}${p ? ` <small>${esc(p === "Democrat" ? "Democratic" : p)}</small>` : ""}${w ? tag(/Amendment/.test(office) ? "Majority" : "Winner") : ""}</span>${v == null ? "<b>Votes not reported</b>" : `<b>${num(v)}${total ? ` <small>${ratio(v, total)}</small>` : ""}</b><i><u style="width:${total ? (100 * v) / total : 0}%"></u></i>`}</div>`,
+        `<div class="cand ${w ? "won" : ""}"><span>${profile(candidateId(x,n),n)}${p ? ` ${partyBadge(p)}` : ""}${w ? tag(/Amendment/.test(office) ? "Majority" : "Winner") : ""}</span>${v == null ? "<b>Votes not reported</b>" : `<b>${num(v)}${total ? ` <small>${ratio(v, total)}</small>` : ""}</b><i><u style="width:${total ? (100 * v) / total : 0}%"></u></i>`}</div>`,
     )
-    .join("")}${decided ? "" : `<p class="muted">${people.length > 1 ? "No candidate won outright. This race went to a runoff." : "The source does not list a result."}</p>`}<div class="links">${link(url, "Results")}${people.length > 1 && !isMeasure(x) ? pageLink("ballot", "Candidates side by side", { c: pastKey(x) }) : ""}</div></article>`;
+    .join("")}${decided ? "" : `<p class="muted">${people.length > 1 ? "No candidate won outright. This race went to a runoff." : "The source does not list a result."}</p>`}<div class="links">${link(url, recordedRace(x) ? "Georgia Secretary of State" : "Results")}${people.length > 1 && !isMeasure(x) ? pageLink("ballot", "Candidates side by side", { c: pastKey(x) }) : ""}</div></article>`;
 }
 function record(x) {
   switch (route) {
@@ -982,7 +989,7 @@ function motion(v) {
  <div id="members">${rows
    .map((p) => {
      const h = p.h.find((x) => parseInt(x[0]) === start && x[1] === v.b);
-     return `<div data-n="${esc(words(p.n))}" data-v="${esc(names[v.v[p.id]])}"><span>${pageLink("official", p.n, { id: p.id }, "")} <small>${esc(h ? [partyName(h[3]), h[2] && "District " + h[2]].filter(Boolean).join(", ") : "")}</small></span>${pill(v.v[p.id])}</div>`;
+     return `<div data-n="${esc(words(p.n))}" data-v="${esc(names[v.v[p.id]])}"><span>${pageLink("official", p.n, { id: p.id }, "")} <small>${h ? partyBadge(h[3]) + (h[2] ? " · District " + esc(h[2]) : "") : ""}</small></span>${pill(v.v[p.id])}</div>`;
    })
    .join("")}</div>`;
 }
@@ -993,34 +1000,79 @@ function filterMembers() {
 }
 
 /* Compare */
+function comparisonOptions(i, q, ch, period, selected) {
+  const pool = (q ? findPeople(q) : all.filter(listed)).filter((p) => p.id !== selected[1 - i] && serviceFilter(p, ch, period, ""));
+  const pinned = P[selected[i]];
+  if (pinned && !pool.includes(pinned)) pool.unshift(pinned);
+  return (
+    `<option value="">${pool.length ? "Choose a name" : "No matches"}</option>` +
+    pool
+      .map((p) => {
+        const r = serviceFilter(p, ch, period, "") || p.service[0];
+        const dates = serviceDates(p.service.filter((t) => t.b === r.b && t.d === r.d));
+        return `<option ${r.b === "Local" ? 'translate="no"' : ""} value="${p.id}" ${p === pinned ? "selected" : ""}>${esc([p.n, r.b === "Local" ? r.d : seat(r), dates].filter(Boolean).join(" · "))}</option>`;
+      })
+      .join("")
+  );
+}
+function filterComparison(i) {
+  $("cmp" + i).innerHTML = comparisonOptions(i, val("find" + i), val("cmpch"), val("cmpyear"), pair);
+}
 function compare() {
-  const chosen = args.get("id") && P[args.get("id")] ? args.get("id") : "";
-  if (chosen && !pair.includes(chosen)) pair = [chosen];
-  const a = pair.map((k) => P[k]).filter(Boolean),
-    ch = args.get("b") || (a[0] && officeOrder.indexOf(a[0].b) < 4 ? a[0].b : "US House"),
-    pool = all.filter((p) => p.b === ch && listed(p));
+  const ch = officeOrder.includes(args.get("b")) ? args.get("b") : "";
+  const y = periodOptions().some(([k]) => k === args.get("y")) ? args.get("y") : "";
+  const ids = args.has("id") || args.has("with") ? [args.get("id"), args.get("with")] : pair;
+  pair = [...new Set(ids.filter((id) => id && Object.hasOwn(P, id)).map(primaryId))];
+  const a = pair.map((id) => P[id]);
   const choose = (i) =>
-    `<label class="field grow"><span>${i ? "Second" : "First"} official</span><select id="cmp${i}" onchange="setPair()"><option value="">Choose a name</option>${(a[i] && !pool.includes(a[i]) ? [a[i], ...pool] : pool).map((p) => `<option value="${p.id}" ${a[i] === p ? "selected" : ""}>${esc(p.n + (p.d && p.b !== "Statewide" ? ", District " + p.d : "") + (current(p) ? "" : " (former)"))}</option>`).join("")}</select></label>`;
-  let out = `<p class="lead">Pick two people who served in the same chamber at the same time to see how often they voted alike.</p><div class="filters">${pick("cmpch", "Chamber", officeOrder.slice(0, 4).map((b) => [b, offices[b]]), ch, "pair=[];save();go('compare','',this.value)")}${choose(0)}${choose(1)}</div>`;
-  if (a.length < 2) return out;
-  const shared = D.votes.filter((v) => canVote(v) && a.every((p) => binary(castBy(p, v)))),
-    m = a.map(metrics);
+    `<div class="compare-person"><label class="field"><span>${i ? "Second official" : "First official"}</span><input id="find${i}" type="search" placeholder="Filter by name or district" oninput="filterComparison(${i})"></label>
+    <select id="cmp${i}" aria-label="${i ? "Second official" : "First official"}" onchange="setPair()">${comparisonOptions(i, "", ch, y, pair)}</select>
+    ${a[i] ? card(a[i]) : ""}</div>`;
+  const out = `<p class="lead">Choose any two current or former officials. Compare their offices, election results and voting records. Only votes they both cast count toward agreement.</p>
+  <div class="filters">${pick("cmpch", "Narrow the list", [["", "All offices"], ...officeOrder.map((b) => [b, offices[b]])], ch, "setPair()")}
+  ${pick("cmpyear", "Period", periodOptions(), y, "setPair()")}
+  ${btn("Start over", "pair=[];save();go('compare')")}</div>
+  <div class="versus">${choose(0)}${choose(1)}</div>`;
+  if (a.length < 2) return out + (a.length ? related(a[0]) : "");
+  const within = (v) => !y || (+v.t.slice(0, 4) >= +y && +v.t.slice(0, 4) <= +y + 1);
+  const votes = a.map((p) => votesOf(p).filter(within));
+  const shared = votes[0].filter((v) => canVote(v) && a.every((p) => binary(castBy(p, v))));
+  const m = a.map((p, i) => (y ? dashboardMetrics(p, votes[i]) : metrics(p)));
   state.shared = shared;
   state.diff = shared.filter((v) => castBy(a[0], v) !== castBy(a[1], v));
-  state.pairKey = state.diff.some(isFinal) ? "final" : "diff";
   state.final = state.diff.filter(isFinal);
+  state.pairKey = state.final.length ? "final" : state.diff.length ? "diff" : "shared";
   const same = shared.length - state.diff.length;
-  const line = (label, f) => `<tr><th scope="row">${label}</th>${a.map((p, i) => `<td>${f(p, m[i])}</td>`).join("")}</tr>`;
+  const line = (label, f) => `<tr><th scope="row">${label}</th>${a.map((p, i) => `<td>${f(p, m[i], i)}</td>`).join("")}</tr>`;
+  const periods = (p) => p.service.filter((r) => inPeriod(r, y));
   return (
     out +
-    `<div class="versus">${a.map((p) => card(p)).join("")}</div>` +
+    `<div class="tools">${btn("Copy comparison link", "copyComparison()")}${pageLink("sources", "How we count")}</div>` +
     (shared.length
       ? `<p class="big-line"><b>${ratio(same, shared.length)}</b> They voted the same way on ${num(same)} of ${num(shared.length)} shared votes.</p>`
-      : note("These two have no yea or nay votes in common. They may have served at different times or in different chambers.")) +
-    `<table class="cmp"><thead><tr><td></td>${a.map((p) => `<th scope="col">${esc(p.n)}</th>`).join("")}</tr></thead><tbody>${line("Overall participation score", (p, x) => (x.counted ? `${x.score.toFixed(1)} / 100<small>${num(x.cast)} of ${num(x.counted)}</small>` : "No roll calls"))}${line("Voted with most of the other party", (p, x) => (x.across ? `${ratio(x.common, x.across)}<small>${num(x.common)} of ${num(x.across)}</small>` : "No comparison"))}${line("Years in these records", (p) => esc(span(p)))}</tbody></table>` +
+      : note("No shared yea or nay votes in this period. Agreement can’t be calculated.")) +
+    `<p class="muted">The period applies to both records, across all offices. Sessions may include partial terms. Only legislative roll calls count toward participation. Missing records are unavailable.</p>
+    <table class="cmp"><thead><tr><td></td>${a.map((p) => `<th scope="col">${profile(p.id)}</th>`).join("")}</tr></thead><tbody>
+    ${line("Office history", (p) => roleSummary(periods(p)))}
+    ${line(
+      "Election results",
+      (p) =>
+        resultsFor(p)
+          .filter((x) => within({ t: x[0] }))
+          .map((x) => electionLine(p, x))
+          .join("") || "No linked results",
+    )}
+    ${line("Overall participation score", (p, x, i) => (x.counted ? `${x.score.toFixed(1)} / 100<small>${num(x.cast)} of ${num(x.counted)}</small><small>${[...new Set(votes[i].filter(canVote).map((v) => offices[v.b]))].map(esc).join(" · ")}</small>` : "No eligible votes"))}
+    ${line("Not voting", (p, x) => (x.counted ? `${num(x.missed)}<small>${num(x.counted - x.cast - x.missed)} present</small>` : "N/A"))}
+    ${line("Final votes cast", (p, x, i) => (x.counted ? num(votes[i].filter((v) => canVote(v) && binary(castBy(p, v)) && isFinal(v)).length) : "N/A"))}
+    ${line("Voted with most of the other party", (p, x) => (x.across ? `${ratio(x.common, x.across)}<small>${num(x.common)} of ${num(x.across)}</small>` : "No comparison"))}
+    ${line("Campaign receipts by federal cycle", (p) => comparisonMoney(p, y))}
+    ${line("Reported stock trades", (p) => comparisonTrades(p, y))}
+    ${line("Check the records", (p, x, i) => `${pageLink("official", "Full dashboard", { id: p.id })}${votes[i].length ? `<small>${pageLink("votes", "Voting record", { id: p.id, ...(y ? { y: periodLabel(y, +y + 1) } : {}) })}</small>` : ""}`)}
+    </tbody></table><p class="muted">Campaign amounts are separate federal reports. Georgia filings require a separate lookup. Trade reports may include family holdings. Missing filings do not imply zero activity.</p>` +
     (shared.length
-      ? `<h2>Where they differed</h2><div class="chips">${[
-          ["final", `Final votes (${num(state.final.length)})`],
+      ? `<h2>Shared votes</h2><div class="chips">${[
+          ["final", `Final differences (${num(state.final.length)})`],
           ["diff", `All differences (${num(state.diff.length)})`],
           ["shared", `Every shared vote (${num(shared.length)})`],
         ]
@@ -1032,7 +1084,19 @@ function compare() {
 function setPair() {
   pair = [...new Set([val("cmp0"), val("cmp1")].filter(Boolean))];
   save();
+  remember({ id: pair[0], with: pair[1], b: val("cmpch"), y: val("cmpyear") });
   refresh();
+}
+async function copyComparison() {
+  const hash = new URLSearchParams({ id: pair[0], with: pair[1] });
+  if (val("cmpyear")) hash.set("y", val("cmpyear"));
+  const url = location.href.split("#")[0] + "#compare?" + hash;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast("Link copied.");
+  } catch {
+    window.prompt(tr("Copy comparison link"), url);
+  }
 }
 function comparison(k, n, ret = false) {
   const list = state[k],
@@ -1040,7 +1104,7 @@ function comparison(k, n, ret = false) {
   const html =
     `<div class="votes">${list
       .slice(0, n)
-      .map((v) => voteRow(v, null, `<div class="both">${a.map((p) => `<span>${esc(p.n)} ${pill(castBy(p, v))}</span>`).join("")}</div>`))
+      .map((v) => voteRow(v, null, `<div class="both">${a.map((p) => `<span>${profile(p.id)} ${pill(castBy(p, v))}</span>`).join("")}</div>`))
       .join("")}</div>` +
     (!list.length ? note("None in these records.") : "") +
     (list.length > n ? btn(`Show more (${num(list.length - n)} left)`, `comparison('${k}',${n + 24})`, "wide") : "");
@@ -1048,10 +1112,6 @@ function comparison(k, n, ret = false) {
   $("matches").innerHTML = html;
   document.querySelectorAll(".chips [data-k]").forEach((b) => b.classList.toggle("active", b.dataset.k === k));
 }
-const span = (p) => {
-  const h = history_(p).map((x) => parseInt(x[0]));
-  return h.length ? Math.min(...h) + "–" + (Math.max(...h) + 1) : "None";
-};
 const history_ = (p) => [...(P[earlierRecord[p.id]]?.h || []), ...p.h];
 
 function download(name, s, type) {
@@ -1079,7 +1139,7 @@ const portals = {
   state: () =>
     link("https://media.ethics.ga.gov/Search/Campaign/Campaign_ByName.aspx", "Georgia campaign reports") +
     link("https://media.ethics.ga.gov/search/lobbyist/lobbyist_byname.aspx", "Georgia lobbyists and clients") +
-    link("https://ethics.ga.gov/", "Georgia personal financial disclosures"),
+    link("https://ethics.ga.gov/records-search-all/", "Georgia personal financial disclosures"),
   federal: () =>
     link("https://disclosures-clerk.house.gov/FinancialDisclosure", "House financial disclosures") +
     link("https://efdsearch.senate.gov/search/", "Senate financial disclosures") +
@@ -1112,9 +1172,10 @@ const special = {
   check: checkPage,
   changes: changesPage,
   fix: () =>
-    `<p class="lead">Tell us what is wrong, which record it is on, and link to public evidence. Corrections are public on GitHub, so leave out personal information. You will review it before it is posted.</p><label class="field"><span>What needs correcting?</span><textarea id="issue" rows="6"></textarea></label><div class="tools">${btn("Continue on GitHub", `window.open('https://github.com/bmanwithab/Political_Accountability/issues/new?title=Record+correction&body='+encodeURIComponent(val('issue')),'_blank','noopener')`, "primary")}${btn("Save a copy", `download('correction.txt',val('issue'),'text/plain')`)}</div><section><h2>Corrections made</h2><div class="rows">${corrections.map(([d, t, s]) => row(day(d), t, esc(s))).join("")}</div></section>`,
+    `<p class="lead">Tell us what is wrong, which record it is on, and link to public evidence. Corrections are public on GitHub, so leave out personal information. You will review it before it is posted.</p><label class="field"><span>What needs correcting?</span><textarea id="issue" rows="6"></textarea></label><div class="tools">${btn("Continue on GitHub", `window.open('https://github.com/bmanwithab/Political_Accountability/issues/new?title=Record+correction&body='+encodeURIComponent(val('issue')),'_blank','noopener')`, "primary")}${btn("Save a copy", `download('correction.txt',val('issue'),'text/plain')`)}</div><section><h2>Corrections made</h2><div class="rows">${corrections.map(([d, t, s, ids]) => row(day(d), t, esc(s), "", "", ids)).join("")}</div></section>`,
   sources: () => `<div class="prose"><p class="lead">Snapshot dated December 27, 2026, covering votes since 2017. ${updatedNote()} Each source has its own cutoff.</p>
- <h2>How we keep it fair</h2><p>Every official gets the same page order, formulas, labels and colors, whatever their party. A section appears whenever we hold records for it. Parties appear in alphabetical order. Lists of officials are alphabetical by displayed name. We infer nothing about anyone’s race, motives or district opinion.</p>
+ <h2>How we keep it fair</h2><p>Every official gets the same page order, formulas and labels, whatever their party. A section appears whenever we hold records for it. Parties appear in alphabetical order. Lists of officials are alphabetical by displayed name. We infer nothing about anyone’s race, motives or district opinion.</p>
+ ${archiveCoverage()}
  <h2>How we count</h2>
  <h3>Overall participation score</h3><p>Out of 100. Yea and nay votes divided by all eligible votes, which are yea, nay, present and not voting. Excused, missing, paired and announced votes and elections of a speaker are left out. It measures voting activity. It says nothing about effectiveness or integrity. Promises, money and issues stay as separate rows on the scorecard, because blending them would mean choosing whose priorities count more.</p>
  <h3>Typical member</h3><p>The median among current members of the same chamber who have at least 100 eligible votes. Members served for different periods, so treat it as context.</p>
@@ -1137,7 +1198,7 @@ const special = {
  <p><b>Congress.</b> 9,093 roll calls. Voteview supplies 2017 to 2024 and VoteGA supplies 2025 to December 21, 2026. Only Georgia’s members are listed, though chamber totals include every state. Bills introduced run from January 2025 to November 25, 2026.</p>
  <p><b>Officials.</b> Party and district on a dashboard reflect the latest listing. Votes use the matching session. ZIP matches use 2023 district maps. Five people who moved from the legislature to another office have both records joined by hand. Other listings that share a name are kept apart.</p>
  <p><b>Money.</b> FEC summaries span five cycles and link to officials by FEC ID only. Several campaign records for one person are shown separately, because money moved between them would be counted twice. Stock trades cover five filers. Georgia state donations, lobbying and personal finances are only in the ${pageLink("ethics", "official databases")}.</p>
- <p><b>Everything else.</b> Executive orders from 2020, 2026 election results, selected local listings, meeting topics and school districts. Georgia’s state donor and lobbyist reports have no public bulk file we could find, so we link to the official search instead.</p>
+ <p><b>Everything else.</b> Executive orders from 2020, election results from 2018, 2022 and 2026, selected local listings, meeting topics and school districts. Georgia’s state donor and lobbyist reports have no public bulk file we could find, so we link to the official search instead.</p>
  ${updateLog()}
  <h3>Money and influence</h3><p>Committee gifts are FEC transaction types 24K and 24Z. Outside spending is types 24E and 24A. Lobbyist giving is matched by the official’s name on LD-203 reports. House filings are matched by name and state. Senate filings are not listed, because each reader must accept the Senate’s terms first.</p>
  ${moneyVotesMethod()}
@@ -1175,9 +1236,10 @@ function prepare() {
       if (last) p.h.push([start + "–" + (start + 1), v.b, last[2], last[3], "carried"]);
     }
   }
-  for (const p of Object.values(P))
-    p.hay = words([p.n, p.formal, seat(p), p.d, offices[p.b], p.b === "Local" ? "" : p.b].join(" "));
   all = Object.values(P).sort(alpha);
+  indexService();
+  for (const p of all)
+    p.hay = words([p.n, p.formal, seat(p), p.d, offices[p.b], p.b === "Local" ? "" : p.b, ...(p.service || []).map(seat)].join(" "));
   V = Object.fromEntries(D.votes.map((v) => [v.id, v]));
 }
 const unpack = (bytes) =>
@@ -1196,6 +1258,7 @@ async function start() {
     D = data;
     P = D.people;
     await loadLive();
+    addArchive();
     prepare();
     await loadFindings();
     if (updatedNote()) $("asof").textContent = updatedNote();

@@ -190,8 +190,9 @@ function reminder() {
 
 // Public log of data corrections. Add the newest first.
 const corrections = [
+  ["2026-12-27", "Public Service Commission District 5", "The commission lists an interim appointment in 2026. The directory now shows both periods of service and keeps the previous commissioner’s record separate."],
   ["2026-12-27", "Votes to take a bill off the local calendar", "Votes on removing a measure from a calendar, or on adopting a substitute text, were counted as final votes on the bill. They now count as steps, which lowers some “voted both ways” and key vote counts."],
-  ["2026-12-27", "Votes by David Scott and Marjorie Taylor Greene in 2025–26", "They were left out of party comparisons because the source roster omitted them. They now count, which changed some U.S. House percentages slightly."],
+  ["2026-12-27", "Votes by David Scott and Marjorie Taylor Greene in 2025–26", "They were left out of party comparisons because the source roster omitted them. They now count, which changed some U.S. House percentages slightly.", ["S001157", "G000596"]],
   ["2026-12-27", "Georgia House District 113", "The suspended representative was missing from ZIP code results. They now appear, marked as suspended."],
   ["2026-12-27", "Campaign totals", "Some totals added two records for one person, which could count transfers twice. Records are now listed separately."],
   ["2026-12-27", "Status of Georgia bills", "Bills that died when the 2025–26 session ended were shown as in committee or passed. They now show where they stopped."],

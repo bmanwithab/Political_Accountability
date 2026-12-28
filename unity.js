@@ -200,13 +200,13 @@ function renderPartners() {
   displayPartners(5);
 }
 const partnerRow = ({ k, n, yes }, action) =>
-  `<div class="partner"><span>${action || pageLink("official", P[k].n, { id: k }, "")} <small>${esc([P[k].p, seat(P[k])].filter(Boolean).join(", "))}</small></span><span class="line"><i style="width:${(100 * yes) / n}%"></i></span><b>${ratio(yes, n)}</b><small>${num(yes)} of ${num(n)}</small></div>`;
+  `<div class="partner"><span>${profile(k)} <small>${partyBadge(P[k].p)} ${esc(seat(P[k]))}</small> ${action || ""}</span><span class="line"><i style="width:${(100 * yes) / n}%"></i></span><b>${ratio(yes, n)}</b><small>${num(yes)} of ${num(n)}</small></div>`;
 function displayPartners(limit) {
   $("partners").innerHTML = activePairs.length
     ? activePairs
         .slice(0, limit)
         .map((t) =>
-          partnerRow(t, btn(P[t.k].n, `viewGroup('pair',true,'${t.k}')`, "link")),
+          partnerRow(t, btn("Shared votes", `viewGroup('pair',true,'${t.k}')`, "link")),
         )
         .join("") +
       (activePairs.length > limit
@@ -246,8 +246,8 @@ function viewGroup(mode, scroll = false, peer = "") {
   $("modes").innerHTML = Object.entries(groupNames)
     .map(([k, m]) => btn(m, `viewGroup('${k}')`, k === mode ? "active" : ""))
     .join("");
-  $("motions").textContent =
-    (peer ? P[id].n + " and " + P[peer].n : groupNames[mode]) +
+  $("motions").innerHTML =
+    (peer ? profile(id) + " and " + profile(peer) : esc(groupNames[mode])) +
     ` (${num(eligible.length)})`;
   showDecisions(10, peer);
   if (scroll) $("motions").scrollIntoView();
@@ -262,7 +262,7 @@ function showDecisions(limit, peer) {
             v,
             null,
             peer
-              ? `<div class="both">${[id, peer].map((k) => `<span>${esc(P[k].n)} ${pill(v.v[k])}</span>`).join("")}</div>`
+              ? `<div class="both">${[id, peer].map((k) => `<span>${profile(k)} ${pill(v.v[k])}</span>`).join("")}</div>`
               : "",
           ),
         )
@@ -408,7 +408,7 @@ const councilRow = ([when, cat, name, action, result, index, page]) =>
   row(
     day(when),
     name,
-    `${tag(cat)} Passed ${esc(result)}. ${esc(action)}`,
+    `${tag(cat)} Passed ${esc(result)}. ${esc(action).replace("Michael Taylor Jr.",profile("city1")).replace("Kandis Strickland",profile("city5"))}`,
     link(minuteSources[index] + "#page=" + page, "Approved minutes, page " + page),
   );
 const localRows = (filter) =>

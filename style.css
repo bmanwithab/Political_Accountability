@@ -1,4 +1,4 @@
-/* Georgia Record. Pine and gold are the only accents, chosen because neither belongs to a party.
+/* Party colors identify affiliations only.
    Yea is always pine and nay is always gold, for everyone. */
 :root {
   color-scheme: light;
@@ -2068,3 +2068,59 @@ blockquote {
 .seats small {
   display: block;
 }
+
+/* A text label is always visible, including for unknown and nonpartisan offices. */
+.affiliation {
+  --party: #455451;
+  --tint: #edf1f0;
+  display: inline-block;
+  padding: 0.16em 0.53em;
+  margin-block: 0.14em;
+  border-radius: 5px;
+  background: var(--tint);
+  color: var(--party);
+  font-size: max(12px, 0.9em);
+  font-weight: 650;
+  line-height: 1.35;
+}
+.affiliation.dem { --party: #174a9d; --tint: #e5efff; }
+.affiliation.rep { --party: #a61f33; --tint: #ffebec; }
+.affiliation.other { --party: #6837a0; --tint: #f2eaff; }
+.psplit { grid-template-columns: 105px minmax(0, 1fr); }
+.psplit .affiliation { font-size: 13px; }
+.person:has(.dem) .portrait { box-shadow: 0 0 0 2px #3572c8; }
+.person:has(.rep) .portrait { box-shadow: 0 0 0 2px #ce4053; }
+.person:has(.other) .portrait { box-shadow: 0 0 0 2px #8552c2; }
+.profile {
+  color: var(--pine-2);
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.profile:hover { color: var(--pine); text-decoration-thickness: 2px; }
+.compare-person { padding: 16px; background: var(--wash); border-radius: 10px; margin-bottom: 18px; }
+.compare-person select { width: 100%; margin-top: 8px; text-overflow: ellipsis; }
+.compare-person .person { border: none; padding: 16px 0 0; }
+.versus { gap: 0 16px; }
+.cmp { table-layout: fixed; overflow-wrap: anywhere; }
+.cmp .role + .role, .race-result + .race-result { margin-top: 10px; }
+.race-result small, .peers small { display: block; }
+.peers { margin-top: 12px; }
+.peers summary { font-weight: 650; color: var(--pine); padding: 6px 0; }
+.peers > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 10px; border-top: 1px solid var(--line); }
+.term .links { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+@media (max-width: 620px) {
+  .versus { grid-template-columns: 1fr; }
+  .versus .compare-person .person { display: flex; }
+  .compare-person { padding: 12px; margin-bottom: 12px; }
+  .cmp { font-size: 14px; }
+  .cmp th, .cmp td { padding: 10px 6px 10px 0; }
+  .cmp th:first-child, .cmp td:first-child { width: 29%; }
+  .cmp .affiliation { padding-inline: 4px; }
+  .term { grid-template-columns: 85px minmax(0,1fr); gap: 8px; }
+}
+.ballot-door { border-top: 1px solid var(--line); padding: 16px 0 20px; }
+.doors .ballot-door a { border: none; padding: 0; }
+.doors .ballot-door .profile { text-decoration: underline; color: var(--pine-2); }
+.sheet .identity h2 .profile { color: inherit; }
