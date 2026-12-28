@@ -301,6 +301,7 @@ function checkPage() {
     missing = claim.terms.filter((t) => !t.n).map((t) => t.word),
     also = [...new Set(claim.used.flatMap((t) => t.also))];
   return `${form}
+ ${findingsFailed ? note("Reviewed statements could not be loaded just now. Try again in a minute.") : ""}
  <section class="reading"><h2>How we read it</h2>
  ${p ? `<div class="people">${card(p)}</div>` : ""}
  ${!p && others.length ? `<p><b>Did you mean one of these officials?</b></p><div class="tools">${others.map((x) => pickLink(x, `${x.n}, ${seat(x)}`)).join("")}</div><p class="muted">${claim.used.length || claim.bills.length ? "Until you pick one, we show records from everyone." : "Pick one to see the records."}</p>` : ""}

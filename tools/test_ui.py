@@ -81,6 +81,17 @@ with sync_playwright() as w:
         # No member votes without a party for that session.
         assert ev("D.votes.every(v => Object.keys(v.v).every(id => P[id].h.some(h => parseInt(h[0]) === sessionStart(v) && h[1] === v.b)))")
 
+        # A service outage must not be described as zero published findings.
+        assert ev("""() => {
+          const original = findingsFailed;
+          findingsFailed = true;
+          const score = dashboard(P.M001208);
+          const report = readDashboard(P.M001208);
+          findingsFailed = original;
+          return score.includes('Reviewed promises could not be loaded') && !score.includes('not published any')
+            && JSON.stringify(report).includes('Reviewed promises could not be loaded')
+        }""")
+
         # Every single dashboard renders with the same section order and no template leaks.
         bad = ev("""() => { const order = ['score','votes','patterns','changes','voice','bills','orders','local','money','moneyvotes','election','background'], bad = [];
           for (const p of all) { state = {}; const html = dashboard(p).replace(/data:image[^"]+/g, ''),

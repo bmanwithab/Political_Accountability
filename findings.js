@@ -18,6 +18,7 @@ async function loadFindings() {
     if (!response.ok) throw new Error(response.status);
     const list = await response.json();
     findings = list.filter((f) => P[f.official]);
+    findingsFailed = false;
   } catch {
     findingsFailed = true;
   }
@@ -46,6 +47,13 @@ function findingsSection(p) {
 // Counts only. A percentage would depend on which promises were researched.
 function promiseRow(p) {
   const list = promisesOf(p);
+  if (findingsFailed)
+    return [
+      "Not available",
+      "Reviewed promises could not be loaded just now. Try again in a minute.",
+      statements[p.id] ? jump("background", "Read the claim") : "",
+      true,
+    ];
   if (!list.length) return null;
   const rated = list.filter((f) => f.outcome);
   return [
