@@ -2,6 +2,8 @@
 let findings = [],
   findingsFailed = false;
 const promiseOutcomes = { kept: "Kept", partly: "Partly kept", broken: "Broken", open: "Still open" };
+const matterStages = { allegation: "Allegation", investigation: "Under investigation", charged: "Formally charged or accused", finding: "Ruled against", cleared: "Cleared, dropped or dismissed" };
+const pollGroups = { adults: "adults", "registered voters": "registered voters", "likely voters": "likely voters", other: "people in another group" };
 const sameName = (a, b) => norm(a) === norm(b);
 
 // Statewide and some local ids belong to an office, so check that the same person still holds it.
@@ -9,6 +11,8 @@ const ownFinding = (p, f) =>
   (f.official === p.id || f.official === earlierRecord[p.id]) && sameName(f.name, P[f.official].formal || P[f.official].n);
 const findingsOf = (p) => findings.filter((f) => ownFinding(p, f));
 const promisesOf = (p) => findingsOf(p).filter((f) => f.kind === "promise");
+const mattersOf = (p) => findingsOf(p).filter((f) => f.kind === "matter");
+const pollsOf = (p) => findingsOf(p).filter((f) => f.kind === "poll");
 
 // The offline copy has no server to ask, so it shows none.
 async function loadFindings() {
@@ -34,14 +38,32 @@ function promiseCard(f) {
     f.outcome ? `<p>The office was asked to respond on ${day(f.asked)}. ${f.response ? `Its response: ${esc(f.response)}` : "We have no response on file."}</p>` : ""
   }</div><div class="links">${link(f.url, "Open the source")}</div>${count ? `<details><summary>What happened: ${plural(count, "source")}</summary><div class="rows">${f.evidence.map(findingRow).join("")}</div></details>` : `<p class="muted">No evidence of what happened has been reviewed yet.</p>`}</div></article>`;
 }
+function matterCard(f) {
+  const count = f.evidence.length;
+  return `<article class="row matter"><div class="when">${day(f.date)}</div><div class="what"><h3>${esc(f.claim)}</h3><div class="meta">${tag(matterStages[f.stage])}${findingSource(f)}${
+    f.response ? `<p>The office’s response: ${esc(f.response)}</p>` : f.asked ? `<p>The office was asked to respond on ${day(f.asked)}. We have no response on file.</p>` : ""
+  }</div><div class="links">${link(f.url, "Open the source")}</div>${count ? `<details><summary>More records and reports: ${plural(count, "source")}</summary><div class="rows">${f.evidence.map(findingRow).join("")}</div></details>` : ""}</div></article>`;
+}
+const pollResult = (f) =>
+  f.measure === "approval" ? `${f.approve}% approve, ${f.disapprove}% disapprove` : `${f.approve}% favorable, ${f.disapprove}% unfavorable`;
+const pollMethod = (f) =>
+  `<span>${num(f.sample)} ${pollGroups[f.population]} asked, through ${day(f.date)}.</span> ${f.margin == null ? "<span>No margin of error given.</span>" : `<span>Margin of error: ${f.margin} points.</span>`}`;
+const pollCard = (f) =>
+  `<article class="row poll"><div class="when">${day(f.date)}</div><div class="what"><h3>${pollResult(f)}</h3><div class="meta"><p>Poll by <b translate="no">${esc(f.pollster)}</b></p><p>${f.sponsor ? `<span>Paid for by</span> <b translate="no">${esc(f.sponsor)}</b>` : "The source doesn’t say who paid for it."}</p><p>${pollMethod(f)}</p>${findingSource(f)}</div><div class="links">${link(f.url, "Open the source")}</div></div></article>`;
+// The right card for any finding that is not a compared statement.
+const findingCard = (f) => ({ promise: promiseCard, matter: matterCard, poll: pollCard })[f.kind]?.(f) ?? findingRow(f);
 // Built on use, because app.js loads after this file.
 const aiFindingNote = () => `<p class="muted">AI helped find these sources. A person checked each one before it was published. This is not a complete record. ${pageLink("claims", "How it works")} ${pageLink("fix", "Report a correction")}</p>`;
 
 function findingsSection(p) {
   const promises = promisesOf(p),
-    facts = findingsOf(p).filter((f) => f.kind !== "promise" && !f.earlier);
-  if (!promises.length && !facts.length) return "";
-  return `${promises.length ? `<h3>Campaign promises</h3><div class="rows">${promises.map(promiseCard).join("")}</div>` : ""}${facts.length ? `<h3>Reviewed findings</h3><div class="rows">${facts.map(findingRow).join("")}</div>` : ""}${aiFindingNote()}`;
+    matters = mattersOf(p),
+    polls = pollsOf(p),
+    facts = findingsOf(p).filter((f) => ["fact", "position"].includes(f.kind) && !f.earlier);
+  if (![promises, matters, polls, facts].some((a) => a.length)) return "";
+  const block = (title, intro, list) =>
+    list.length ? `<h3>${title}</h3><p class="muted">${intro}</p><div class="rows">${list.map(findingCard).join("")}</div>` : "";
+  return `${promises.length ? `<h3>Campaign promises</h3><div class="rows">${promises.map(promiseCard).join("")}</div>` : ""}${block("Ethics and legal matters", "The label shows the furthest step a source proves. An allegation or investigation is not proof of wrongdoing.", matters)}${block("Public polls", "Newest first. Polls differ in wording, timing and who was asked, so we don’t average them or add them to the overall score.", polls)}${facts.length ? `<h3>Reviewed findings</h3><div class="rows">${facts.map(findingRow).join("")}</div>` : ""}${aiFindingNote()}`;
 }
 
 // Counts only. A percentage would depend on which promises were researched.
@@ -60,6 +82,31 @@ function promiseRow(p) {
     `${num(list.length)} <small>${list.length === 1 ? "promise" : "promises"} found</small>`,
     `${rated.length ? Object.entries(promiseOutcomes).map(([k, label]) => [label, rated.filter((f) => f.outcome === k).length]).filter((x) => x[1]).map(([label, n]) => `<span>${label}: ${num(n)}.</span>`).join(" ") : "<span>None rated yet.</span>"} ${rated.length && rated.length < list.length ? `<span>Not rated: ${num(list.length - rated.length)}.</span>` : ""} <span>These are the ones researched so far, not all they made.</span>`,
     `<button type="button" class="link" onclick="jumpTo('findings')">See each one</button>`,
+  ];
+}
+
+// An outage must not read as "none published".
+const notLoaded = (what) => ["Not available", `${what} could not be loaded just now. Try again in a minute.`, "", true];
+// Counted by stage, so an allegation never reads as a ruling.
+function matterRow(p) {
+  const list = mattersOf(p);
+  if (findingsFailed) return notLoaded("Reviewed ethics and legal matters");
+  if (!list.length) return null;
+  return [
+    `${num(list.length)} <small>${list.length === 1 ? "matter" : "matters"} reviewed</small>`,
+    `${Object.entries(matterStages).map(([k, label]) => [label, list.filter((f) => f.stage === k).length]).filter((x) => x[1]).map(([label, n]) => `<span>${label}: ${num(n)}.</span>`).join(" ")} <span>An allegation or investigation is not proof of wrongdoing.</span>`,
+    `<button type="button" class="link" onclick="jumpTo('findings')">See each one</button>`,
+  ];
+}
+// Always the poll with the latest interviews, whatever it says.
+function pollRow(p) {
+  const [f] = pollsOf(p).sort((a, b) => b.date.localeCompare(a.date) || a.id - b.id);
+  if (findingsFailed) return notLoaded("Reviewed polls");
+  if (!f) return null;
+  return [
+    pollResult(f),
+    `<span>Latest poll we reviewed, by</span> <span translate="no">${esc(f.pollster)}</span>. ${pollMethod(f)}`,
+    `<button type="button" class="link" onclick="jumpTo('findings')">See the polls</button>`,
   ];
 }
 

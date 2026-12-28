@@ -6,7 +6,7 @@ It runs as its own container, apart from the public site. Nothing it finds is pu
 
 ## What it does
 
-1. You pick an official, if the question is about one, and enter a question on its page. There is a ready-made question for campaign promises.
+1. You pick an official, if the question is about one, and enter a question on its page. There are ready-made questions for campaign promises, position changes, ethics and legal matters, and public polls. **Full check** runs all four, in the same words for every official.
 2. The model searches the web and opens pages.
 3. It saves findings. Each has a one-sentence claim, a quote, the page address and dates.
 4. The service checks that the model opened the page and that the quoted words are on it. If not, the finding is refused.
@@ -80,6 +80,22 @@ Every address except `/health` and `/public/findings.json` needs the password th
 A finding can be a **Position on an issue**, which is a dated statement in the official's own words. To show that a position changed, approve the earlier statement first. Then open the later one, pick the earlier one in "Earlier statement that differs", and name the issue in neutral words. The comparison needs a second reviewer with a different political viewpoint and the date you asked the office for its explanation. The office's reply is printed with the entry.
 
 Compare statements only when they answer the same question. The public site compares votes by itself, so nobody needs to enter those.
+
+## Ethics and legal matters
+
+A matter is a question about conduct that bears on public duty, a campaign, money or the law. The public label shows the furthest step a source proves: allegation, under investigation, formally charged or accused, ruled against, or cleared, dropped or dismissed.
+
+- The public sees a matter only when its source is the official record itself, or when approved sources come from two different sites. The service compares site names only. It can't tell that two sites ran the same wire story, so check that.
+- An official record of a charge, ruling or dismissal needs nothing more. Everything else needs a second reviewer with a different political viewpoint and the date the office was asked to respond.
+- When a matter moves on, change its label and date, and add the new record as evidence.
+
+## Public polls
+
+Only polls of job approval or favorability. The quote must hold both percentages, and the service checks that the pollster, sponsor, sample size and margin are on the page when the model saves it. The scorecard shows the poll with the latest interviews. Polls are never averaged and never change the overall score.
+
+## Better sources
+
+**Useful sources** lists sites the model suggested and you kept. Later research tries them first. They are never public. Taking data from one into the site itself still needs an import in the code.
 
 ## Tests
 

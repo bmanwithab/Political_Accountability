@@ -88,7 +88,7 @@ with sync_playwright() as w:
           const score = dashboard(P.M001208);
           const report = readDashboard(P.M001208);
           findingsFailed = original;
-          return score.includes('Reviewed promises could not be loaded') && !score.includes('not published any')
+          return ['promises', 'ethics and legal matters', 'polls'].every((x) => score.includes(`Reviewed ${x} could not be loaded`)) && !score.includes('not published any')
             && JSON.stringify(report).includes('Reviewed promises could not be loaded')
         }""")
 
@@ -145,7 +145,7 @@ with sync_playwright() as w:
         assert ev("Math.abs(document.querySelector('#s-money').getBoundingClientRect().top) < 220")
 
         # Scorecard jumps, issue filter, Congress bills, vetoes and AI summaries.
-        assert p.locator("#s-score dt").count() == 13 and p.locator("#s-bills .row").count() == 24
+        assert p.locator("#s-score dt").count() == 15 and p.locator("#s-bills .row").count() == 24
         p.locator("#s-patterns .issue").first.click()
         assert ev("state.lens === 'final' && !!val('vi')") and p.locator("#theirvotes .vote").count()
         p.select_option("#vi", "")
@@ -359,7 +359,8 @@ with sync_playwright() as w:
         for who in ("O000174", "C001103", "ga-governor", "835", "l5"):
             go("#report?id=" + who)
             p.wait_for_function("id => document.querySelector('#card').dataset.ready === id", arg=who)
-            assert ev("document.querySelector('.sheet').scrollHeight <= document.querySelector('.sheet').clientHeight + 1"), who
+            tall = ev("(() => { const s = document.querySelector('.sheet'); return [s.scrollHeight - s.clientHeight, s.style.zoom, s.className] })()")
+            assert tall[0] <= 1, (who, tall)
             assert "Agreement with your votes" not in text(".sheet")
             assert p.locator(".sheet dt").count() == p.evaluate("id => (dashboard(P[id]).match(/<dt>/g) || []).length - 1", who)
             assert p.pdf(prefer_css_page_size=True).count(b"/Type /Page\n") == 1, who
@@ -378,6 +379,15 @@ with sync_playwright() as w:
                 const s = document.querySelector('.sheet'); if (s.scrollHeight > s.clientHeight + 1) bad.push(p.id) }
               return bad }""")
             assert not over, over[:10]
+        # A device with much wider type still gets one page, on a phone and in print.
+        ev("setLanguage(false)")
+        p.add_style_tag(content=".sheet { letter-spacing: 0.09em }")
+        for width in (390, 1280):
+            p.set_viewport_size({"width": width, "height": 900})
+            for who in ("O000174", "C001103", "835"):
+                tall = p.evaluate("""id => { scope = id; $('page').innerHTML = reportPage(); fitReport();
+                  const s = document.querySelector('.sheet'); return s.scrollHeight - s.clientHeight }""", who)
+                assert tall <= 1, (who, width, tall)
 
         # Spanish: text, labels and search change, official titles stay, and English comes back whole.
         ev("setLanguage(false)")
@@ -435,6 +445,22 @@ with sync_playwright() as w:
         assert p.locator("#s-findings .promise").count() == 2 and p.locator("#s-findings blockquote b").count() == 0
         assert "2 promises found" in text("#s-score") and "Kept: 1. Not rated: 1." in text("#s-score")
         assert "WRONG PERSON" not in text("main")
+        # Matters keep their stage, and the scorecard takes the latest poll whatever it says.
+        ev("""() => {
+          const f = (id, more) => ({ id, official: 'O000174', name: 'Jon Ossoff', claim: 'Claim ' + id, quote: 'Quote', url: 'https://example.org/x', title: 'Page',
+            date: '2026-05-01', retrieved: '2026-12-27', approved: '2026-12-27', evidence: [], asked: '', response: '', ...more });
+          const poll = { kind: 'poll', measure: 'approval', population: 'likely voters', sample: 1200, margin: 3.1, sponsor: '', pollster: '<b>Pollster</b>' };
+          window.kept = findings;
+          findings = [f(11, { kind: 'matter', stage: 'allegation' }), f(12, { kind: 'matter', stage: 'cleared', response: 'We agree.' }),
+            f(13, { ...poll, approve: 60, disapprove: 30, date: '2026-01-01' }), f(14, { ...poll, approve: 41, disapprove: 50.5 })];
+          refresh();
+        }""")
+        score = text("#s-score")
+        assert "2 matters reviewed" in score and "Allegation: 1. Cleared, dropped or dismissed: 1." in score, score
+        assert "41% approve, 50.5% disapprove" in score and "60% approve" not in score
+        assert p.locator("#s-findings .matter").count() == 2 and p.locator("#s-findings .poll").count() == 2
+        assert "<b>Pollster</b>" in text("#s-findings .poll") and "Reviewed findings" not in text("#s-findings")
+        ev("findings = kept")
         go("#claims")
         assert p.locator("main .promise").count() == 2 and "WRONG PERSON" not in text("main")
         go("#official?id=ga-governor")

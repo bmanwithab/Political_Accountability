@@ -16,6 +16,7 @@ import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import agent
 
@@ -46,12 +47,13 @@ create table if not exists findings (
   -- Suggested by the research, then settled by the reviewer.
   official text not null, kind text not null, claim text not null, date text not null,
   promise integer references findings(id),
-  -- Set only by the reviewer. The last two are a position that differs from an earlier one, and the
+  -- Set only by the reviewer. Earlier and topic are a position that differs from an earlier one, and the
   -- issue both are about. Keep comments away from them, or older SQLite can't drop the columns.
   name text not null default '', status text not null default 'new', approved text not null default '',
   outcome text not null default '', second_review integer not null default 0,
   asked text not null default '', response text not null default '',
-  earlier integer references findings(id), topic text not null default ''
+  earlier integer references findings(id), topic text not null default '',
+  details text not null default '{}'
 );
 create index if not exists findings_run on findings(run);
 """
@@ -72,9 +74,9 @@ def prepare():
     DATA.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DATA / "research.db")
     db.executescript(SCHEMA)
-    # A database made before positions were added lacks these two.
+    # A database made by an older version lacks these.
     have = {column[1] for column in db.execute("pragma table_info(findings)")}
-    for column, kind in {"earlier": "integer references findings(id)", "topic": "text not null default ''"}.items():
+    for column, kind in {"earlier": "integer references findings(id)", "topic": "text not null default ''", "details": "text not null default '{}'"}.items():
         if column not in have:
             db.execute(f"alter table findings add column {column} {kind}")
     db.commit()
@@ -104,6 +106,10 @@ def research(run_id):
         who = BY_ID[run["official"]]
         names = " or ".join(dict.fromkeys((who["known_as"], who["name"])))
         question = f"This is about {names}, {who['office']}, Georgia.\n\n{question}"
+    useful = query("select url, claim from findings where kind='source' and status='approved' order by id desc limit 30")
+    if useful:
+        question += "\n\nA reviewer marked these sites as useful. Try them first where they fit, then look further:\n"
+        question += "\n".join(f"- {site['url']} ({site['claim']})" for site in useful)
 
     def report(kind, value):
         if kind == "step":
@@ -123,7 +129,26 @@ def read_run(run_id):
     if not rows:
         return None
     steps = [step["value"] for step in query("select value from steps where run=? order by id", run_id)]
-    return {**rows[0], "steps": steps, "findings": query("select * from findings where run=? order by id", run_id)}
+    return {**rows[0], "steps": steps, "findings": explain(query("select * from findings where run=? order by id", run_id))}
+
+
+def host(url):
+    return (urlsplit(url).hostname or "").removeprefix("www.")
+
+
+def needs_second_site(matter, proof):
+    """A matter is shown only with the official record itself or sources on two different sites."""
+    return not json.loads(matter["details"]).get("record") and len({host(row["url"]) for row in [matter, *proof]}) < 2
+
+
+def explain(rows):
+    """Say on each approved matter why the public can't see it yet, if so."""
+    for row in rows:
+        if row["kind"] == "matter" and row["status"] == "approved":
+            proof = query("select url from findings where promise=? and status='approved'", row["id"])
+            if needs_second_site(row, proof):
+                row["waiting"] = "Not public yet. Approve evidence from a second, independent site."
+    return rows
 
 
 def review(finding_id, sent):
@@ -136,13 +161,16 @@ def review(finding_id, sent):
         """update findings set outcome='', second_review=0 where outcome<>'' and not exists
         (select 1 from findings proof where proof.promise=findings.id and proof.status='approved')"""
     )
-    return query("select * from findings where id=?", finding_id)[0]
+    return explain(query("select * from findings where id=?", finding_id))[0]
 
 
 def decide(finding_id, sent):
     text = {k: str(sent.get(k) or "").strip() for k in ("status", "official", "kind", "claim", "date", "outcome", "asked", "response", "topic")}
     promise, earlier = sent.get("promise") or None, sent.get("earlier") or None
     second = sent.get("second_review") is True
+    sent_details = sent.get("details") if isinstance(sent.get("details"), dict) else {}
+    details = {}
+    before = query("select kind, quote from findings where id=?", finding_id)[0]
     evidence = query("select official from findings where promise=? and status='approved'", finding_id)
     later = query("select official, min(date) date from findings where earlier=? and status='approved' group by official", finding_id)
 
@@ -150,22 +178,22 @@ def decide(finding_id, sent):
         raise ValueError("Unknown decision.")
     if text["status"] != "approved":
         if evidence:
-            raise ValueError("Withdraw the evidence for this promise first.")
+            raise ValueError("Withdraw the evidence for this first.")
         if later:
             raise ValueError("Withdraw the later statement that is compared with this one first.")
         query("update findings set status=?, approved='' where id=?", text["status"], finding_id)
         return
 
-    if text["official"] not in BY_ID:
+    if text["kind"] not in agent.KINDS:
+        raise ValueError("Choose one of the types.")
+    if text["official"] not in BY_ID and text["kind"] != "source":
         raise ValueError("Choose the official from the list.")
-    if text["kind"] not in ("fact", "promise", "position"):
-        raise ValueError("Choose fact, campaign promise or position.")
     if not 10 <= len(text["claim"]) <= 500:
         raise ValueError("Write the claim in 10 to 500 characters.")
     if text["date"] and not agent.is_date(text["date"]):
         raise ValueError("Enter a real date that is not in the future.")
-    if evidence and (text["kind"] != "promise" or evidence[0]["official"] != text["official"]):
-        raise ValueError("Withdraw the evidence for this promise before you change its type or official.")
+    if evidence and (text["kind"] != before["kind"] or evidence[0]["official"] != text["official"]):
+        raise ValueError("Withdraw the evidence for this before you change its type or official.")
     if later and (text["kind"] != "position" or later[0]["official"] != text["official"] or not "" < text["date"] < later[0]["date"]):
         raise ValueError("Withdraw the later statement compared with this one before you change its type, official or date.")
     if len(text["response"]) > 1000:
@@ -207,25 +235,57 @@ def decide(finding_id, sent):
                 raise ValueError("Someone with a different political viewpoint must review the comparison before it is shown.")
             if not agent.is_date(text["asked"]):
                 raise ValueError("Enter the date you asked the office for its explanation.")
+    elif text["kind"] == "matter":
+        promise, text["outcome"] = None, ""
+        details = {"stage": sent_details.get("stage"), "record": sent_details.get("record") is True}
+        if details["stage"] not in agent.STAGES:
+            raise ValueError("Choose how far the matter has gone.")
+        if not text["date"]:
+            raise ValueError("Enter the date of the latest step.")
+        # An official ruling or charge speaks for itself. Everything else needs more care.
+        if not details["record"] or details["stage"] in ("allegation", "investigation"):
+            if not second:
+                raise ValueError("Someone with a different political viewpoint must review this before it is shown.")
+            if not agent.is_date(text["asked"]):
+                raise ValueError("Enter the date you asked the office to respond.")
+        elif text["asked"] and not agent.is_date(text["asked"]):
+            raise ValueError("Enter a real date for the request to the office.")
     else:
         text.update(outcome="", asked="", response="")
         second = False
+        if text["kind"] != "fact":
+            promise = None
+        if text["kind"] == "poll":
+            details = agent.poll_details(sent_details)
+            if not text["date"]:
+                raise ValueError("Enter the last day of interviews.")
+            if not agent.quote_has_result(before["quote"], details):
+                raise ValueError("Both percentages must match the quote.")
         if promise is not None and not query(
-            "select id from findings where id=? and id<>? and kind='promise' and status='approved' and official=?",
+            "select id from findings where id=? and id<>? and kind in ('promise', 'matter') and status='approved' and official=?",
             int(promise), finding_id, text["official"],
         ):
-            raise ValueError("Approve the promise first, for the same official.")
+            raise ValueError("Approve the promise or matter first, for the same official.")
     query(
         """update findings set status='approved', official=?, name=?, kind=?, claim=?, date=?, promise=?, outcome=?,
-        second_review=?, asked=?, response=?, earlier=?, topic=?, approved=case approved when '' then ? else approved end where id=?""",
-        text["official"], BY_ID[text["official"]]["name"], text["kind"], text["claim"], text["date"], promise, text["outcome"],
-        second, text["asked"], text["response"], earlier, text["topic"], agent.today().isoformat(), finding_id,
+        second_review=?, asked=?, response=?, earlier=?, topic=?, details=?, approved=case approved when '' then ? else approved end where id=?""",
+        text["official"], BY_ID.get(text["official"], {}).get("name", ""), text["kind"], text["claim"], text["date"], promise, text["outcome"],
+        second, text["asked"], text["response"], earlier, text["topic"], json.dumps(details), agent.today().isoformat(), finding_id,
     )
 
 
 def published():
-    """Approved findings for the public site. Evidence sits under its promise, and an earlier position under the later one."""
-    rows = query("select * from findings where status='approved' order by date desc, id")
+    """Approved findings for the public site.
+
+    Evidence sits under its promise or matter, and an earlier position under the later one.
+    Suggested sources, and matters that still need a second site, stay private.
+    """
+    rows = query("select * from findings where status='approved' and kind<>'source' order by date desc, id")
+    hidden = {
+        row["id"] for row in rows
+        if row["kind"] == "matter" and needs_second_site(row, [r for r in rows if r["promise"] == row["id"]])
+    }
+    rows = [row for row in rows if row["id"] not in hidden and row["promise"] not in hidden]
     # The name was stored at approval, so the site can drop a finding if an office's id passes to someone else.
     fields = ("id", "official", "name", "kind", "claim", "quote", "url", "title", "date", "retrieved", "approved")
     shown = {row["id"]: {f: row[f] for f in fields} for row in rows}
@@ -235,6 +295,11 @@ def published():
             proof = [shown[r["id"]] for r in rows if r["promise"] == row["id"]]
             item["evidence"] = proof
             item.update({f: row[f] for f in ("outcome", "asked", "response")})
+        if row["kind"] == "matter":
+            item["evidence"] = [shown[r["id"]] for r in rows if r["promise"] == row["id"]]
+            item.update({f: row[f] for f in ("asked", "response")})
+        if row["kind"] in ("matter", "poll"):
+            item.update(json.loads(row["details"]))
         if row["earlier"]:
             item.update({f: row[f] for f in ("topic", "asked", "response")}, earlier=shown[row["earlier"]])
     nested = {row["earlier"] for row in rows}
@@ -280,11 +345,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             return self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/runs":
-            return self.reply(200, query("select id, question, status, created from runs order by id desc limit 200"))
+            return self.reply(200, query("select id, question, official, status, created from runs order by id desc limit 200"))
         if self.path == "/api/officials":
             return self.reply(200, OFFICIALS)
         if self.path == "/api/approved":
-            return self.reply(200, query("select * from findings where status='approved' order by id desc"))
+            return self.reply(200, explain(query("select * from findings where status='approved' order by id desc")))
         match = re.fullmatch(r"/api/runs/(\d{1,15})", self.path)
         run = read_run(int(match[1])) if match else None
         return self.reply(200, run) if run else self.reply(404, {"error": "Not found."})

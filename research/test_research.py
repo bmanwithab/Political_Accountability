@@ -23,6 +23,13 @@ PAGE = "# Minutes\n\nThe **Senate** adopted the [amendment](https://x.test/a) by
 QUOTE = "The Senate adopted the amendment by a vote of 33-22 on the governor's bill."
 
 
+POLL_URL = "https://pollster.test/report"
+POLL = "Peach State Polling asked 1,200 likely voters, margin 3.1 points. Of them, 48% approve and 45.5% disapprove of the senator."
+POLL_QUOTE = "48% approve and 45.5% disapprove of the senator"
+POLL_FACTS = {"measure": "approval", "approve": 48, "disapprove": 45.5, "pollster": "Peach State Polling", "sample": 1200, "population": "likely voters", "margin": 3.1}
+NEWS_URL = "https://news.test/story"
+
+
 class FakeOllama(BaseHTTPRequestHandler):
     script = []  # one reply per chat request: tool calls, or a closing note
     requests = []
@@ -39,7 +46,7 @@ class FakeOllama(BaseHTTPRequestHandler):
         if self.path == "/api/web_fetch":
             if "missing" in body["url"]:
                 return self.send(404, b'{"error": "no results"}')
-            text = PAGE if body["url"] == PAGE_URL else "word " * 10_000
+            text = {PAGE_URL: PAGE, POLL_URL: POLL, NEWS_URL: PAGE}.get(body["url"], "word " * 10_000)
             return self.send(200, json.dumps({"title": "Minutes", "content": text, "links": None}).encode())
         reply = FakeOllama.script.pop(0)
         if callable(reply):
@@ -148,6 +155,28 @@ class AgentTest(unittest.TestCase):
         )
         self.assertEqual([("error" in r) for r in self.tool_replies()], [False, True, True, True, False, False, True])
         self.assertEqual([(f["kind"], f["promise"]) for f in self.findings()], [("promise", None), ("fact", 2)])
+
+    def test_poll_figures_must_be_on_the_page(self):
+        def save(**changes):
+            return ("save_finding", {"claim": "A poll.", "url": POLL_URL, "quote": POLL_QUOTE, "kind": "poll", "date": "2026-11-01", **POLL_FACTS, **changes})
+
+        wrong = [{"approve": 49}, {"disapprove": 45}, {"approve": None}, {"approve": "many"}, {"pollster": "Another Firm"}, {"sample": 800}, {"sample": None},
+                 {"margin": 4}, {"population": "dogs"}, {"measure": "vote"}, {"date": ""}, {"sponsor": "Unnamed Group"}]
+        self.run_script([("open_page", {"url": POLL_URL})], [save(**w) for w in wrong], [save()], "Done.")
+        self.assertEqual([("error" in r) for r in self.tool_replies()], [False] + [True] * len(wrong) + [False])
+        [poll] = self.findings()
+        self.assertEqual(json.loads(poll["details"])["disapprove"], 45.5)
+
+    def test_matters_need_a_stage_and_take_evidence(self):
+        def save(**changes):
+            return ("save_finding", {"claim": "A complaint.", "url": PAGE_URL, "quote": QUOTE, "kind": "matter", "date": "2026-05-01", **changes})
+
+        self.run_script(
+            [("open_page", {"url": PAGE_URL})],
+            [save(), save(stage="guilty"), save(stage="cleared", date=""), save(stage="cleared"), save(kind="fact", claim="It was dropped.", promise=2)],
+            "Done.",
+        )
+        self.assertEqual([("error" in r) for r in self.tool_replies()], [False, True, True, True, False, False])
 
     def test_bad_calls_do_not_end_the_run(self):
         self.run_script(
@@ -340,11 +369,66 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((decide(late, "new"), decide(early, "new")), (200, 200))
         self.assertEqual(self.public(), before)
 
-    def test_old_database_gains_the_position_columns(self):
+    def saved(self, *calls):
+        """Run research that opens the test pages and makes these saves. Return the findings and a way to decide on them."""
+        FakeOllama.failures = []
+        FakeOllama.script = [[("open_page", {"url": u}) for u in (PAGE_URL, POLL_URL, NEWS_URL)], [("save_finding", c) for c in calls], "Done."]
+        run_id = self.call("/api/runs", {"question": "What is on record?", "official": "O000174"})[1]["id"]
+        found = self.finish(run_id)["findings"]
+        self.assertEqual(len(found), len(calls))
+
+        def decide(finding, status="approved", **changes):
+            return self.call(f"/api/findings/{finding['id']}", {**finding, "status": status, **changes})
+
+        def shown():
+            return [f for f in self.public() if f["id"] in [x["id"] for x in found]]
+
+        return found, decide, shown
+
+    def test_matters_need_a_record_or_two_sites(self):
+        matter = {"claim": "A complaint was filed.", "url": PAGE_URL, "quote": QUOTE, "kind": "matter", "stage": "allegation", "date": "2026-05-01"}
+        fact = {"claim": "The report confirms it.", "quote": QUOTE}
+        (item, same, other), decide, shown = self.saved(matter, {**fact, "url": PAGE_URL}, {**fact, "url": NEWS_URL})
+        care = {"second_review": True, "asked": "2026-12-01"}
+        claim = {"stage": "allegation", "record": False}
+        for bad in ({"second_review": False}, {"asked": ""}, {"date": ""}, {"details": {"stage": "guilty"}}, {"details": {}},
+                    {"second_review": False, "details": {"stage": "allegation", "record": True}}, {"second_review": False, "details": {"stage": "finding", "record": False}}):
+            self.assertEqual(decide(item, **{**care, "details": claim, **bad})[0], 400, bad)
+        self.assertIn("waiting", decide(item, **care, details=claim)[1])
+        self.assertEqual(decide(same, promise=item["id"])[0], 200)
+        self.assertEqual(shown(), [])  # one site only, and its evidence is not shown alone
+        self.assertEqual(decide(other, promise=item["id"])[0], 200)
+        [public] = shown()
+        self.assertEqual((public["stage"], public["asked"], len(public["evidence"])), ("allegation", "2026-12-01", 2))
+        self.assertEqual(decide(item, kind="promise")[0], 400)
+        self.assertEqual(decide(other, "dismissed")[0], 200)
+        self.assertEqual(shown(), [])
+        # The official record of a ruling needs neither.
+        self.assertEqual(decide(item, details={"stage": "cleared", "record": True})[0], 200)
+        self.assertEqual(shown()[0]["stage"], "cleared")
+        self.assertEqual([decide(x, "new")[0] for x in (same, item)], [200, 200])
+
+    def test_polls_and_sources(self):
+        poll = {"claim": "A poll of likely voters.", "url": POLL_URL, "quote": POLL_QUOTE, "kind": "poll", "date": "2026-11-01", **POLL_FACTS}
+        site = {"claim": "Poll reports since 2016, free.", "url": NEWS_URL, "quote": QUOTE, "kind": "source"}
+        (survey, source), decide, shown = self.saved(poll, site)
+        for bad in ({}, {**POLL_FACTS, "approve": 60}, {**POLL_FACTS, "sample": ""}, {**POLL_FACTS, "approve": "nan"}):
+            self.assertEqual(decide(survey, details=bad)[0], 400, bad)
+        self.assertEqual(decide(survey, details={**POLL_FACTS, "approve": "48", "margin": ""})[0], 200)
+        self.assertEqual(decide(source, official="")[0], 200)
+        [public] = shown()  # the source stays private
+        self.assertEqual((public["approve"], public["margin"], public["pollster"]), (48, None, "Peach State Polling"))
+        FakeOllama.script = ["Done."]
+        self.finish(self.call("/api/runs", {"question": "Find more on this."})[1]["id"])
+        self.assertIn(NEWS_URL, FakeOllama.requests[-1][2]["messages"][1]["content"])
+        self.assertEqual([decide(x, "new")[0] for x in (survey, source)], [200, 200])
+
+    def test_old_database_gains_the_newer_columns(self):
+        server.query("alter table findings drop column details")
         server.query("alter table findings drop column earlier")
         server.query("alter table findings drop column topic")
         server.prepare()
-        self.assertEqual(server.query("select earlier, topic from findings where id=0"), [])
+        self.assertEqual(server.query("select earlier, topic, details from findings where id=0"), [])
 
     def test_restart(self):
         sql = "insert into runs (question, model, status, created) values ('q', 'm', ?, 'now') returning id"

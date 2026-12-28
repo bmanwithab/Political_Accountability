@@ -43,19 +43,27 @@ function reportPage() {
  </article></div>
  <section><h2>Share image</h2><p class="muted">A square picture for social media, with the same numbers as the dashboard.</p><canvas id="card" width="1080" height="1080" role="img" aria-label="Share image"></canvas></section>`;
 }
-// Keep the sheet to one page: drop the oldest votes first, then tighten the type.
+// Keep the sheet to one page: drop the oldest votes first, then tighten the type, then shrink the rows.
 function fitReport() {
   const sheet = document.querySelector(".sheet");
   if (!sheet) return;
-  sheet.style.zoom = 1; // measured at the printed size
+  // A small preview rounds type up, so the text must fit at the size shown as well as the printed size.
+  const shown = Math.min(1, sheet.parentElement.clientWidth / 752),
+    rows = sheet.querySelector(".rows12"),
+    votes = [...sheet.querySelectorAll(".picked > div")],
+    over = () =>
+      [1, shown].some((zoom) => {
+        sheet.style.zoom = zoom;
+        return sheet.lastElementChild.getBoundingClientRect().bottom > sheet.getBoundingClientRect().bottom + 0.5;
+      });
   sheet.classList.remove("tight");
-  const votes = [...sheet.querySelectorAll(".picked > div")],
-    over = () => sheet.scrollHeight > sheet.clientHeight + 1;
+  rows.style.zoom = "";
   votes.forEach((v) => (v.hidden = false));
   while (over() && votes.length > 3) votes.pop().hidden = true;
   if (over()) sheet.classList.add("tight");
   while (over() && votes.length > 1) votes.pop().hidden = true;
-  sheet.style.zoom = Math.min(1, sheet.parentElement.clientWidth / 752);
+  for (let zoom = 0.98; over() && zoom > 0.8; zoom -= 0.02) rows.style.zoom = zoom;
+  sheet.style.zoom = shown;
 }
 function startReport() {
   // Wait a moment for the Spanish text, which has a different length.

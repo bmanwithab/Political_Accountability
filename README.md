@@ -79,7 +79,7 @@ A rebuilt interface for public use. The data snapshot and the participation form
 - **Key votes** are final votes on bills and resolutions decided 60 to 40 or closer, newest first. The rule is the same for everyone and lives in `isKey` in app.js. It reads the wording of the motion, so unusual motions can be missed.
 - **Typical member** is the median among current members of the chamber with at least 100 eligible votes.
 - **Donor industries and votes**: for each current member of Congress, committee gifts sorted by industry beside the member’s final votes on a matching topic in the same two years. `updates/industries.py` holds the sorting rules and moneyvotes.js holds the topics. State and local officials show that this is missing. A match does not prove influence, and the page says so first.
-- **Scorecard**: every dashboard opens with the same 13 rows, from participation to promises. A missing record says so and why. Rows live in `scorecard` in scorecard.js.
+- **Scorecard**: every dashboard opens with the same 15 rows, from participation to promises. A missing record says so and why. Rows live in `scorecard` in scorecard.js.
 - **Issues** are matched from words in official titles and filter votes on dashboards, the vote list and Common ground.
 - **Voted both ways on one bill** lists measures where a member voted both ways on final votes in one session. **Spending** counts yea votes on final appropriations votes.
 - records.js adds final outcomes and lead sponsors for 2025–26 Georgia measures, bills introduced in the 119th Congress through November 25, 2026, 723 signatures, 19 vetoes with the governor’s reasons, and office contacts.
