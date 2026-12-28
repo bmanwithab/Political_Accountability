@@ -51,6 +51,36 @@ Positions
   statements that stayed the same, and for the official's own explanation. Save each one.
   Don't say that a position changed. People compare the statements.
 
+Ethics and legal matters
+- A matter is a dated question about conduct that bears on public duty, a campaign, money
+  or the law, raised by a named accuser, a news investigation or an official body. Leave
+  out private life, such as health, family and relationships, unless an official
+  proceeding is about it. Rumors, anonymous posts and campaign ads are not sources.
+- Save one finding with kind "matter" and the date of its latest step. Set stage to the
+  furthest step a source proves: allegation, investigation, charged, finding (a court or
+  official body ruled against them) or cleared (dropped, dismissed or decided for them).
+- Look for the original record, a second independent outlet, the official's response and
+  how it ended. Save each as a fact with the number of the matter it belongs to.
+- Search just as hard for dismissals and corrections as for accusations. If you find no
+  matter, say so. That is a good result.
+
+Public polls
+- Save a poll with kind "poll" only when it measures job approval or favorability of this
+  official among the public. Leave out election match-ups, online reader votes and
+  ratings by interest groups.
+- Open the pollster's own report when you can. Each poll is one finding. The date is the
+  last day of interviews. The quote must hold both percentages.
+- Give the pollster, who paid for it, sample size, who was asked and the margin of error
+  as the page states them. Leave out what the page doesn't say. Never average polls.
+- Save every poll that qualifies, not only the best or worst one.
+
+Better sources
+- When you are asked for better places to get data, look for official databases, bulk
+  downloads, APIs and well-kept nonpartisan collections that cover Georgia officials.
+- Save each with kind "source". The claim says what it covers, for which years and
+  offices, and how the data can be had. Quote the site's own description. Say so if it
+  costs money or its terms limit reuse.
+
 Fairness
 - Treat every party and official the same way. Look for evidence on every side of the
   question, including evidence against the way it is worded, and save what you find
@@ -80,6 +110,10 @@ def tool(name, description, required, **properties):
     }
 
 
+KINDS = ("fact", "promise", "position", "matter", "poll", "source")
+STAGES = ("allegation", "investigation", "charged", "finding", "cleared")
+MEASURES = ("approval", "favorability")
+POPULATIONS = ("adults", "registered voters", "likely voters", "other")
 TEXT = {"type": "string"}
 TOOLS = [
     tool("search_web", "Search the web. Returns titles, addresses and snippets.", ["query"], query=TEXT),
@@ -102,10 +136,20 @@ TOOLS = [
         },
         date={
             "type": "string",
-            "description": "YYYY-MM-DD. For a promise or position, the day it was said. Otherwise the page's own date, if shown.",
+            "description": "YYYY-MM-DD. For a promise or position, the day it was said. For a matter, its latest step. "
+            "For a poll, the last day of interviews. Otherwise the page's own date, if shown.",
         },
-        kind={"type": "string", "enum": ["fact", "promise", "position"], "description": "Leave out for a fact."},
-        promise={"type": "integer", "description": "For evidence, the number of the saved promise it is about."},
+        kind={"type": "string", "enum": list(KINDS), "description": "Leave out for a fact."},
+        promise={"type": "integer", "description": "For evidence, the number of the saved promise or matter it is about."},
+        stage={"type": "string", "enum": list(STAGES), "description": "For a matter."},
+        measure={"type": "string", "enum": list(MEASURES), "description": "For a poll."},
+        approve={"type": "number", "description": "For a poll, the percentage who approve or are favorable."},
+        disapprove={"type": "number", "description": "For a poll, the percentage who disapprove or are unfavorable."},
+        pollster={"type": "string", "description": "For a poll, who ran it."},
+        sponsor={"type": "string", "description": "For a poll, who paid for it, if the page says."},
+        sample={"type": "integer", "description": "For a poll, how many people were asked."},
+        population={"type": "string", "enum": list(POPULATIONS), "description": "For a poll, who was asked."},
+        margin={"type": "number", "description": "For a poll, the margin of error in points, if the page says."},
     ),
 ]
 
@@ -180,12 +224,54 @@ def chat(messages):
 def words(text):
     """Reduce text to lowercase words, so markup and curly quotes don't matter."""
     text = re.sub(r"!?\[([^\]]*)\]\([^)\s]*(?:\s+\"[^\"]*\")?\)", r"\1", text)
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
     text = re.sub(r"[*_`]+", "", unicodedata.normalize("NFKC", text)).casefold()
+    text = re.sub(r"(?<=\d)\.(?=\d)", "_", text)  # so that 45 does not match 45.5
     return re.findall(r"\w+", re.sub(r"['’‘]", "", text))
 
 
 def has_quote(page, quote):
     return f" {' '.join(words(quote))} " in f" {' '.join(words(page))} "
+
+
+def poll_details(sent):
+    """Check a poll's figures and return them in one shape. Raises ValueError with what is wrong."""
+
+    def number(name, low, high, whole=False):
+        value = sent.get(name)
+        if value in (None, ""):
+            return None
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            value = -1
+        if not low <= value <= high or (whole and value != int(value)):
+            raise ValueError(f"The poll's {name} is not a possible number.")
+        return int(value) if value == int(value) else value
+
+    poll = {
+        "measure": sent.get("measure"),
+        "approve": number("approve", 0, 100),
+        "disapprove": number("disapprove", 0, 100),
+        "pollster": str(sent.get("pollster") or "").strip()[:120],
+        "sponsor": str(sent.get("sponsor") or "").strip()[:120],
+        "sample": number("sample", 50, 1_000_000, whole=True),
+        "population": sent.get("population"),
+        "margin": number("margin", 0, 20),
+    }
+    if poll["measure"] not in MEASURES:
+        raise ValueError("Say whether the poll measured approval or favorability.")
+    if poll["approve"] is None or poll["disapprove"] is None or poll["approve"] + poll["disapprove"] > 101:
+        raise ValueError("Give both percentages. Together they can't pass 100.")
+    if not poll["pollster"] or poll["sample"] is None:
+        raise ValueError("Give the pollster and how many people were asked.")
+    if poll["population"] not in POPULATIONS:
+        raise ValueError("Say who was asked: adults, registered voters, likely voters or other.")
+    return poll
+
+
+def quote_has_result(quote, poll):
+    return all(has_quote(quote, str(poll[side])) for side in ("approve", "disapprove"))
 
 
 def web_url(value):
@@ -228,7 +314,7 @@ class Research:
         self.report = report
         self.pages = {}
         self.saved = set()
-        self.promises = set()
+        self.parents = set()  # saved promises and matters, which evidence can belong to
 
     def run(self):
         """Return the model's closing note. Findings go to `report`."""
@@ -296,7 +382,7 @@ class Research:
             "next_start": end if end < len(page["content"]) else None,
         }
 
-    def save(self, claim, url, quote, date="", kind="fact", promise=None):
+    def save(self, claim, url, quote, date="", kind="fact", promise=None, stage="", **poll):
         url, claim, quote, date = web_url(url), str(claim).strip(), str(quote).strip(), str(date or "")
         if not claim:
             raise ToolError("Give the claim.")
@@ -306,16 +392,23 @@ class Research:
             raise ToolError("Quote one passage of 5 to 100 words.")
         if not has_quote(self.pages[url]["content"], quote):
             raise ToolError("That passage is not on the page. Copy it exactly, without joining separate parts.")
-        if kind not in ("fact", "promise", "position"):
-            raise ToolError("The kind is fact, promise or position.")
+        if kind not in KINDS:
+            raise ToolError(f"The kind is one of {', '.join(KINDS)}.")
         if not is_date(date):
             date = ""
+        details = {}
         if kind != "fact":
             promise = None
-            if not date:
+            if not date and kind != "source":
                 raise ToolError(f"Give the date of the {kind} as YYYY-MM-DD.")
-        elif promise is not None and promise not in self.promises:
-            raise ToolError("There is no saved promise with that number.")
+        elif promise is not None and promise not in self.parents:
+            raise ToolError("There is no saved promise or matter with that number.")
+        if kind == "matter":
+            if stage not in STAGES:
+                raise ToolError(f"The stage is one of {', '.join(STAGES)}.")
+            details = {"stage": stage}
+        if kind == "poll":
+            details = self.check_poll(poll, quote, self.pages[url]["content"])
         key = (url, " ".join(words(quote)), " ".join(words(claim)))
         if key in self.saved:
             raise ToolError("You already saved that finding.")
@@ -330,10 +423,25 @@ class Research:
                 "date": date,
                 "kind": kind,
                 "promise": promise,
+                "details": json.dumps(details),
                 "government": is_government(url),
                 "retrieved": today().isoformat(),
             },
         )
-        if kind == "promise":
-            self.promises.add(number)
+        if kind in ("promise", "matter"):
+            self.parents.add(number)
         return {"saved": number}
+
+    @staticmethod
+    def check_poll(sent, quote, page):
+        """Every figure and name must be on the page, because a wrong poll looks as solid as a right one."""
+        try:
+            poll = poll_details(sent)
+        except ValueError as error:
+            raise ToolError(str(error)) from error
+        if not quote_has_result(quote, poll):
+            raise ToolError("The quote must hold both percentages.")
+        for name in ("pollster", "sponsor", "sample", "margin"):
+            if poll[name] not in (None, "") and not has_quote(page, str(poll[name])):
+                raise ToolError(f"The {name} is not on that page. Copy it as written, or open the page that has it.")
+        return poll

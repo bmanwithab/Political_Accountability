@@ -238,7 +238,7 @@ function statementBlock(claim) {
   const office = wanted && statements[claim.person.id];
   if (!found.length && !office) return "";
   return `<section><h2>Quotes and reviewed findings</h2>${found
-    .map(([p, f]) => (claim.person ? "" : `<h3>${pageLink("official", p.n, { id: p.id }, "")}</h3>`) + (f.kind === "promise" ? promiseCard(f) : f.earlier ? statementCard(f) : findingRow(f)))
+    .map(([p, f]) => (claim.person ? "" : `<h3>${pageLink("official", p.n, { id: p.id }, "")}</h3>`) + (f.earlier ? statementCard(f) : findingCard(f)))
     .join("")}${found.length ? aiFindingNote() : ""}${office ? `<h3>The office’s own statement</h3><p class="muted">Not independently checked.</p>${office}` : ""}</section>`;
 }
 // Records about a person that don't depend on a bill's topic. The claim's wording picks which to show.

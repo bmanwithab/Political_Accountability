@@ -61,6 +61,7 @@ function statementCard(f) {
 // Reviewed findings that name this measure and date from the same session.
 function explanations(p, votes) {
   return findingsOf(p)
+    .filter((f) => !["matter", "poll"].includes(f.kind))
     .flatMap((f) => [f, ...(f.evidence || [])])
     .filter((f) =>
       votes.some((v) => {

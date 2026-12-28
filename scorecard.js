@@ -104,6 +104,7 @@ function scorecard(p, x) {
         lobby
           ? ["Lobbying connections", `${usd(lobby.total)} <small>reported</small>`, `Gifts and event costs that ${plural(lobby.groups, "lobbying group")} reported in their honor, ${lobby.years.join(" and ")}. A gift is not proof of influence.`, jump("money", "See the groups")]
           : ["Lobbying connections", "Search official files", "Lobbying reports name clients and issues, but our source has no data tying them to one official.", jump("money", "Where to look")],
+        ["Ethics and legal matters", ...(matterRow(p) || none("We have not published any for this official. That does not mean there are none."))],
       ],
     ],
     [
@@ -112,6 +113,7 @@ function scorecard(p, x) {
         ["Campaign promises kept or broken", ...(promiseRow(p) || (statements[p.id] ? ["1 office claim", "Not independently checked, so it is not counted as kept.", jump("background", "Read the claim")] : none("Each promise needs a dated quote and reviewed evidence. We have not published any for this official yet.")))],
         ["Agreement with your votes", ...(mine[1] ? [`${num(mine[0])} of ${num(mine[1])}`, "Votes where you both chose yea or nay. Kept on this device.", jump("patterns", "See patterns")] : [vs.length ? "Up to you" : "Not available", vs.length ? "Open any vote and pick yea or nay to start comparing." : noVotes, vs.length ? jump("votes", "Pick a vote") : "", !vs.length])],
         ...voiceRows(p),
+        ["Public polls", ...(pollRow(p) || none("We have not published a poll about this official. Few polls ask about legislators or local officials."))],
       ],
     ],
   ];

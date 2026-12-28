@@ -38,6 +38,8 @@ FAKE = r"""() => {
   const found = (id, more) => ({ id, official: "O000174", name: "Jon Ossoff", kind: "fact", claim: "Rules", quote: "Rules", url: "https://example.org/", title: "Rules", date: "2022-05-01", retrieved: day, approved: day, ...more });
   const promise = { kind: "promise", asked: day, response: "", outcome: "" };
   findings = [found(1), found(2, { ...promise, evidence: [] }), found(3, { date: "" }), found(8, { kind: "position", topic: "Rules", asked: day, response: "", earlier: found(9) }), found(10, { kind: "position", topic: "Rules", asked: day, response: "Rules", earlier: found(11) }),
+    ...Object.keys(matterStages).map((stage, i) => found(40 + i, { kind: "matter", stage, asked: i % 2 ? day : "", response: i > 2 ? "Rules" : "", evidence: i ? Array.from({ length: i }, (_, k) => found(50 + 5 * i + k)) : [] })),
+    ...Object.keys(pollGroups).map((population, i) => found(80 + i, { kind: "poll", population, measure: i % 2 ? "approval" : "favorability", approve: 48, disapprove: 45.5, pollster: "Rules", sponsor: i % 2 ? "Rules" : "", sample: 1200, margin: i % 2 ? 3.1 : null })),
     ...Object.keys(promiseOutcomes).map((outcome, i) => found(4 + i, { ...promise, outcome, response: i % 2 ? "Rules" : "", evidence: [found(20 + i)] }))];
 }"""
 
